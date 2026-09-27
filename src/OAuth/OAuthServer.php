@@ -5,7 +5,8 @@
  * Minimal OAuth 2.1 authorization server so remote AI clients that only speak
  * OAuth (Claude.ai, ChatGPT…) can connect: discovery metadata (RFC 9728,
  * RFC 8414 and an OpenID-style document), dynamic client registration
- * (RFC 7591), authorization code with mandatory PKCE S256 and rotating
+ * (RFC 7591) and Client ID Metadata Documents (CIMD, the client_id is an
+ * https URL describing the client), authorization code with mandatory PKCE S256 and rotating
  * refresh tokens. The merchant approves a client by entering the module's
  * access key on the consent page, so no employee password is involved.
  *
@@ -117,6 +118,7 @@ class OAuthServer
             'subject_types_supported' => ['public'],
             'id_token_signing_alg_values_supported' => ['RS256'],
             'authorization_response_iss_parameter_supported' => true,
+            'client_id_metadata_document_supported' => true,
         ];
     }
 
@@ -170,6 +172,63 @@ class OAuthServer
         ]);
     }
 
+    private static function isMetadataUrl(string $clientId): bool
+    {
+        return strncmp($clientId, 'https://', 8) === 0 && strlen($clientId) <= 255;
+    }
+
+    /**
+     * Fetch a Client ID Metadata Document: the client_id is an https URL that
+     * returns JSON with the same client_id, a name and its redirect URIs.
+     *
+     * @return array{client_id:string,client_name:string,redirect_uris:string[]}|null
+     */
+    private static function fetchMetadataClient(string $url): ?array
+    {
+        $parts = parse_url($url);
+        $host = is_array($parts) ? (string) ($parts['host'] ?? '') : '';
+        if ($host === '' || isset($parts['fragment']) || !self::isPublicHost($host)) {
+            return null;
+        }
+        $ctx = stream_context_create([
+            'http' => ['method' => 'GET', 'timeout' => 5, 'follow_location' => 0, 'header' => "Accept: application/json\r\n", 'ignore_errors' => false],
+            'ssl' => ['verify_peer' => true, 'verify_peer_name' => true],
+        ]);
+        $body = @file_get_contents($url, false, $ctx, 0, 65536);
+        $doc = is_string($body) ? json_decode($body, true) : null;
+        if (!is_array($doc) || ($doc['client_id'] ?? null) !== $url || !is_array($doc['redirect_uris'] ?? null)) {
+            return null;
+        }
+        $uris = [];
+        foreach ($doc['redirect_uris'] as $uri) {
+            if (is_string($uri) && self::isAllowedRedirectUri($uri)) {
+                $uris[] = $uri;
+            }
+        }
+        if ($uris === []) {
+            return null;
+        }
+        $name = isset($doc['client_name']) && is_string($doc['client_name']) && trim($doc['client_name']) !== '' ? trim($doc['client_name']) : $host;
+
+        return ['client_id' => $url, 'client_name' => $name, 'redirect_uris' => $uris];
+    }
+
+    /** Refuse metadata URLs that resolve to private or reserved addresses (SSRF). */
+    private static function isPublicHost(string $host): bool
+    {
+        $ips = filter_var($host, FILTER_VALIDATE_IP) ? [$host] : (gethostbynamel($host) ?: []);
+        if ($ips === []) {
+            return false;
+        }
+        foreach ($ips as $ip) {
+            if (!filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE)) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
     private static function isAllowedRedirectUri(string $uri): bool
     {
         $parts = parse_url($uri);
@@ -194,7 +253,7 @@ class OAuthServer
 
         $clientId = $p('client_id');
         $redirectUri = $p('redirect_uri');
-        $client = $clientId !== '' ? OAuthStore::getClient($clientId) : null;
+        $client = $clientId === '' ? null : (self::isMetadataUrl($clientId) ? self::fetchMetadataClient($clientId) : OAuthStore::getClient($clientId));
         if ($client === null) {
             self::errorPage(self::t('Unknown application. Remove the connector in your AI client and add it again.'));
         }
@@ -232,6 +291,9 @@ class OAuthServer
             }
             $expected = (string) \Configuration::get(McpHttpHandler::TOKEN_KEY);
             if ($expected !== '' && hash_equals($expected, $p('access_key'))) {
+                if (self::isMetadataUrl($clientId)) {
+                    OAuthStore::saveMetadataClient($clientId, $client['client_name'], $client['redirect_uris']);
+                }
                 $code = OAuthStore::createCode($clientId, $redirectUri, $challenge, self::SCOPE);
                 self::redirect($redirectUri, ['code' => $code, 'state' => $state]);
             }

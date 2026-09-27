@@ -245,6 +245,7 @@ composer install --no-dev</code></pre>
                     <li>Vuelves al cliente ya conectado. La conexión se renueva sola; si no se usa en 90 días habrá que autorizar de nuevo.</li>
                 </ol>
                 <div class="alert alert-info">
+                    <strong>ChatGPT:</strong> primero activa el <strong>Modo desarrollador</strong> en <em>Ajustes &rarr; Seguridad e inicio de sesión</em>; sin él no deja añadir servidores MCP propios. Si en <em>Ajustes avanzados de OAuth</em> pregunta por el método de registro, elige <strong>CIMD</strong> o <strong>registro dinámico (DCR)</strong>: el módulo admite los dos.<br>
                     Ejemplo en ChatGPT (&laquo;Nuevo complemento&raquo;): <strong>Nombre</strong> el de tu tienda, <strong>Conexión: URL del servidor</strong> con la URL de arriba y <strong>Autenticación: OAuth</strong>. Después marca &laquo;Lo entiendo y quiero continuar&raquo; y pulsa <strong>Crear</strong>.
                 </div>
 

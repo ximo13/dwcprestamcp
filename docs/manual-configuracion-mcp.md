@@ -126,7 +126,10 @@ suelen pedir **OAuth**. El módulo incluye su propio servidor OAuth:
 1. En el cliente, añade un conector o complemento con la **URL del endpoint**
    (`https://tu-tienda/modules/dwcprestamcp/mcp.php`) y elige autenticación
    **OAuth**. No hace falta rellenar client ID ni secreto: el cliente se
-   registra solo.
+   registra solo, con **CIMD** (documento de metadatos del cliente, el que
+   prefiere ChatGPT) o con **registro dinámico (DCR)**; el módulo admite ambos.
+   En ChatGPT hay que activar antes el **Modo desarrollador**
+   (*Ajustes → Seguridad e inicio de sesión*).
 2. Se abre una página de tu tienda, «Conectar … con …». Pega ahí el
    **token de acceso** de la página de configuración del módulo y pulsa
    **Permitir acceso**.

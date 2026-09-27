@@ -63,8 +63,8 @@ The exact endpoint URL is shown on the module's configuration page.
 Clients that only offer OAuth (or "no authentication") can connect with the
 module's built-in OAuth 2.1 server: add a connector with the endpoint URL and
 choose **OAuth**. The client discovers the server from the `401` response
-(`WWW-Authenticate: Bearer resource_metadata=…`), registers itself (dynamic
-client registration) and opens a consent page on your store, where you paste
+(`WWW-Authenticate: Bearer resource_metadata=…`), registers itself (Client ID
+Metadata Documents, preferred by ChatGPT, or dynamic client registration) and opens a consent page on your store, where you paste
 the module's access token to approve it. Authorization code + PKCE S256,
 1-hour access tokens and rotating 90-day refresh tokens; connected apps can be
 revoked from the config page.

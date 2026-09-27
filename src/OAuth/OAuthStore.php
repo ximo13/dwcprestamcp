@@ -26,7 +26,7 @@ class OAuthStore
         $engine = defined('_MYSQL_ENGINE_') ? _MYSQL_ENGINE_ : 'InnoDB';
 
         return $db->execute('CREATE TABLE IF NOT EXISTS `' . _DB_PREFIX_ . 'dwcmcp_oauth_client` (
-                `client_id` VARCHAR(64) NOT NULL,
+                `client_id` VARCHAR(255) NOT NULL,
                 `client_name` VARCHAR(255) NOT NULL DEFAULT \'\',
                 `redirect_uris` TEXT NOT NULL,
                 `date_add` DATETIME NOT NULL,
@@ -34,7 +34,7 @@ class OAuthStore
             ) ENGINE=' . $engine . ' DEFAULT CHARSET=utf8mb4')
             && $db->execute('CREATE TABLE IF NOT EXISTS `' . _DB_PREFIX_ . 'dwcmcp_oauth_code` (
                 `code_hash` CHAR(64) NOT NULL,
-                `client_id` VARCHAR(64) NOT NULL,
+                `client_id` VARCHAR(255) NOT NULL,
                 `redirect_uri` TEXT NOT NULL,
                 `code_challenge` VARCHAR(128) NOT NULL,
                 `scope` VARCHAR(255) NOT NULL DEFAULT \'\',
@@ -44,13 +44,28 @@ class OAuthStore
             && $db->execute('CREATE TABLE IF NOT EXISTS `' . _DB_PREFIX_ . 'dwcmcp_oauth_token` (
                 `token_hash` CHAR(64) NOT NULL,
                 `type` VARCHAR(16) NOT NULL,
-                `client_id` VARCHAR(64) NOT NULL,
+                `client_id` VARCHAR(255) NOT NULL,
                 `scope` VARCHAR(255) NOT NULL DEFAULT \'\',
                 `expires_at` DATETIME NOT NULL,
                 `date_add` DATETIME NOT NULL,
                 PRIMARY KEY (`token_hash`),
                 KEY `client_id` (`client_id`)
             ) ENGINE=' . $engine . ' DEFAULT CHARSET=utf8mb4');
+    }
+
+    /**
+     * 2.13.0: client ids can be URLs (Client ID Metadata Documents).
+     */
+    public static function widenClientId(): bool
+    {
+        $db = \Db::getInstance();
+        foreach (['dwcmcp_oauth_client', 'dwcmcp_oauth_code', 'dwcmcp_oauth_token'] as $table) {
+            if (!$db->execute('ALTER TABLE `' . _DB_PREFIX_ . $table . '` MODIFY `client_id` VARCHAR(255) NOT NULL')) {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     public static function uninstall(): bool
@@ -79,6 +94,21 @@ class OAuthStore
         ]);
 
         return $clientId;
+    }
+
+    /**
+     * Remember a client known by its metadata document URL (CIMD), so it shows
+     * among the connected applications.
+     *
+     * @param string[] $redirectUris
+     */
+    public static function saveMetadataClient(string $clientId, string $name, array $redirectUris): void
+    {
+        \Db::getInstance()->execute(
+            'INSERT INTO `' . _DB_PREFIX_ . 'dwcmcp_oauth_client` (client_id, client_name, redirect_uris, date_add)
+             VALUES (\'' . pSQL($clientId) . '\', \'' . pSQL(mb_substr($name, 0, 255)) . '\', \'' . pSQL((string) json_encode(array_values($redirectUris), JSON_UNESCAPED_SLASHES)) . '\', NOW())
+             ON DUPLICATE KEY UPDATE client_name = VALUES(client_name), redirect_uris = VALUES(redirect_uris)'
+        );
     }
 
     /**
