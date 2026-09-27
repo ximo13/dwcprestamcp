@@ -59,6 +59,11 @@ if (!class_exists('Configuration', false)) {
         {
             return null;
         }
+
+        public static function updateGlobalValue(string $key, mixed $value): bool
+        {
+            return true;
+        }
     }
 }
 
@@ -119,6 +124,11 @@ if (!class_exists('Validate', false)) {
         }
 
         public static function isEan13(string $ean13): bool
+        {
+            return true;
+        }
+
+        public static function isReference(string $reference): bool
         {
             return true;
         }
@@ -214,6 +224,20 @@ if (!class_exists('Product', false)) {
 
         /** @var array<int, string> */
         public array $meta_description = [];
+
+        public int|bool $cache_is_pack = 0;
+
+        public int|bool $is_virtual = 0;
+
+        public function deleteDefaultAttributes(): bool
+        {
+            return true;
+        }
+
+        public function setDefaultAttribute(int $idProductAttribute): bool
+        {
+            return true;
+        }
 
         public function __construct(?int $id = null, bool $full = false, ?int $idLang = null)
         {
@@ -337,6 +361,54 @@ if (!class_exists('SpecificPrice', false)) {
         }
 
         public function delete(): bool
+        {
+            return true;
+        }
+    }
+}
+
+if (!class_exists('Combination', false)) {
+    class Combination
+    {
+        public ?int $id = null;
+
+        public int $id_product = 0;
+
+        public float $price = 0.0;
+
+        public float $weight = 0.0;
+
+        public string $reference = '';
+
+        public string $ean13 = '';
+
+        public int $minimal_quantity = 1;
+
+        public ?bool $default_on = null;
+
+        public function __construct(?int $id = null)
+        {
+        }
+
+        public static function isFeatureActive(): bool
+        {
+            return true;
+        }
+
+        public function add(): bool
+        {
+            return true;
+        }
+
+        public function save(): bool
+        {
+            return true;
+        }
+
+        /**
+         * @param int[] $idsAttribute
+         */
+        public function setAttributes(array $idsAttribute): bool
         {
             return true;
         }

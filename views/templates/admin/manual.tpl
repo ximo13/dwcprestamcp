@@ -103,8 +103,11 @@
                             <li><a href="#dwc-tool-list-categories">Ver las categorías <span class="dwc-toc-badge read">consulta</span></a></li>
                             <li><a href="#dwc-tool-list-brands">Ver las marcas <span class="dwc-toc-badge read">consulta</span></a></li>
                             <li><a href="#dwc-tool-list-features">Ver las características <span class="dwc-toc-badge read">consulta</span></a></li>
+                            <li><a href="#dwc-tool-list-attributes">Ver los atributos de las combinaciones <span class="dwc-toc-badge read">consulta</span></a></li>
                             <li><a href="#dwc-tool-update-product">Actualizar un producto <span class="dwc-toc-badge write">modifica</span></a></li>
                             <li><a href="#dwc-tool-update-combination-stock">Actualizar el stock de una combinación <span class="dwc-toc-badge write">modifica</span></a></li>
+                            <li><a href="#dwc-tool-update-combination">Editar una combinación <span class="dwc-toc-badge write">modifica</span></a></li>
+                            <li><a href="#dwc-tool-create-combination">Crear una combinación <span class="dwc-toc-badge write">modifica</span></a></li>
                             <li><a href="#dwc-tool-bulk-set-active">Activar o desactivar productos en bloque <span class="dwc-toc-badge write">modifica</span></a></li>
                             <li><a href="#dwc-tool-bulk-update-prices">Cambiar precios en bloque <span class="dwc-toc-badge write">modifica</span></a></li>
                             <li><a href="#dwc-tool-create-discount">Crear un descuento <span class="dwc-toc-badge write">modifica</span></a></li>
@@ -525,6 +528,18 @@ composer install --no-dev</code></pre>
                     <p>&ldquo;¿Cuántos productos hay de Satisfyer?&rdquo;</p>
                 </div>
             </div>
+            <div id="dwc-tool-list-attributes" style="padding-top: 25px;">
+                <h5>Ver los atributos de las combinaciones &nbsp;<span class="label label-read">consulta</span></h5>
+                <p>Lista los <strong>grupos de atributos</strong> (talla, color…) con sus <strong>valores</strong> e IDs. El asistente la usa antes de crear una combinación para saber qué valores existen.</p>
+
+                <p><strong>Ejemplos de frases:</strong></p>
+                <div class="dwc-example">
+                    <p>&ldquo;¿Qué colores y tallas tengo dados de alta?&rdquo;</p>
+                    <p>&ldquo;¿Qué valores tiene el atributo Color?&rdquo;</p>
+                </div>
+            </div>
+
+            <!-- ---------- Ver las características ---------- -->
             <div id="dwc-tool-list-features" style="padding-top: 25px;">
                 <h5>Ver las características &nbsp;<span class="label label-read">consulta</span></h5>
                 <p>Lista las <strong>características</strong> de la tienda (material, tamaño, para quién…), o las que contengan un texto, con sus <strong>valores predefinidos</strong>. Los textos personalizados de cada producto no aparecen aquí; se ven en la ficha del producto.</p>
@@ -629,6 +644,34 @@ composer install --no-dev</code></pre>
                 <div class="dwc-example">
                     <p>&ldquo;Pon 10 unidades de la talla M del producto 123.&rdquo;</p>
                     <p>&ldquo;La talla L en rojo del 123 está agotada, ponla a 0.&rdquo;</p>
+                </div>
+            </div>
+
+            <!-- ---------- Editar una combinación ---------- -->
+            <div id="dwc-tool-update-combination" style="padding-top: 25px;">
+                <h5>Editar una combinación &nbsp;<span class="label label-write">modifica</span></h5>
+                <p>Cambia los datos de <strong>una combinación</strong> (una talla, un color…): el <strong>suplemento de precio</strong> sin IVA (puede ser negativo), la <strong>referencia</strong>, el <strong>EAN-13</strong>, el <strong>peso</strong> que añade y si es la <strong>combinación por defecto</strong> (la que se ve al abrir el producto). Solo cambia lo que pidas; el stock se cambia con &ldquo;Actualizar el stock de una combinación&rdquo;.</p>
+
+                <p><strong>Ejemplos de frases:</strong></p>
+                <div class="dwc-example">
+                    <p>&ldquo;La talla XL del producto 123 cuesta 2 € más.&rdquo;</p>
+                    <p>&ldquo;Pon la referencia CAM-123-ROJO al color rojo del 123.&rdquo;</p>
+                    <p>&ldquo;Que el color negro sea la combinación por defecto del 123.&rdquo;</p>
+                </div>
+            </div>
+
+            <!-- ---------- Crear una combinación ---------- -->
+            <div id="dwc-tool-create-combination" style="padding-top: 25px;">
+                <h5>Crear una combinación &nbsp;<span class="label label-write">modifica</span></h5>
+                <p>Añade una <strong>combinación nueva</strong> a un producto a partir de <strong>un valor de cada atributo</strong> (por ejemplo talla M + color rojo), con su suplemento de precio, referencia, EAN, peso y stock inicial. Si el producto ya tiene combinaciones, la nueva debe usar los mismos atributos (si las demás son talla + color, esta también). No crea valores nuevos: si falta un color o una talla, hay que darlo de alta antes en <em>Catálogo &rarr; Atributos y características</em>.</p>
+                <div class="alert alert-warning">
+                    Si es la <strong>primera combinación</strong> del producto, su stock pasa a ser la suma del de sus combinaciones: las unidades que tenía sin combinaciones dejan de contar. El asistente te lo avisará.
+                </div>
+
+                <p><strong>Ejemplos de frases:</strong></p>
+                <div class="dwc-example">
+                    <p>&ldquo;Añade al producto 123 la talla XXL en negro con 5 unidades.&rdquo;</p>
+                    <p>&ldquo;Crea el color azul para el 123, 1,50 € más caro, referencia CAM-123-AZUL.&rdquo;</p>
                 </div>
             </div>
 

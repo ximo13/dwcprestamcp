@@ -107,6 +107,7 @@ enable the token as a URL parameter (`mcp.php?key=…`, disabled by default).
 | `dwc_list_categories`         | read-only | Categories (optionally filtered by name) with parent and product count. |
 | `dwc_list_brands`             | read-only | Brands (manufacturers) with product count. |
 | `dwc_filter_products`         | read-only | Products by text, category, brand, active status, price range and stock, with sorting and paging. |
+| `dwc_list_attributes`         | read-only | Combination attribute groups (size, colour…) with their values and ids. |
 | `dwc_list_features`           | read-only | Features with their predefined values and ids. |
 | `dwc_get_orders_by_status`    | read-only | Recent orders, optionally filtered by status name or state id.    |
 | `dwc_get_sales_by_date_range` | read-only | Revenue, order count and average order value for a date range.    |
@@ -116,6 +117,8 @@ enable the token as a URL parameter (`mcp.php?key=…`, disabled by default).
 | `dwc_get_products_missing_content` | read-only | Products whose short/long description or meta is empty or too short (content/SEO audit). |
 | `dwc_get_product_content`     | read-only | A product's descriptions and SEO meta (with lengths) for review/improvement. |
 | `dwc_update_product`          | **write** | Update a product: price, cost price, tax rules group, active, name, reference, EAN/UPC/ISBN/MPN, weight and dimensions, visibility, orderable, show price, minimal quantity, condition, out-of-stock behaviour, friendly URL, availability labels, on-sale, stock (only provided fields change; translated fields in one language, `language` ISO code). |
+| `dwc_update_combination`      | **write** | Edit a combination: price impact, reference, EAN-13, weight impact, default combination. |
+| `dwc_create_combination`      | **write** | Create a combination from one attribute per group, with price impact, reference, EAN, weight and initial stock. |
 | `dwc_update_combination_stock` | **write** | Set the stock of one combination (size/colour); the product total is recalculated. |
 | `dwc_bulk_set_products_active` | **write** | Activate/deactivate many products (ids and/or category, brand, only out of stock). Preview first; applies only with `confirm=true`. |
 | `dwc_bulk_update_prices`      | **write** | Raise/lower prices of a category and/or brand by % or amount. Preview first; applies only with `confirm=true`. |

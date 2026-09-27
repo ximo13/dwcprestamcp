@@ -270,10 +270,13 @@ Si ves esos datos, el endpoint, el token y las herramientas están operativos.
 | Productos | `dwc_get_product_discounts` | solo lectura | Descuentos (precios específicos): reducción, fechas y restricciones; vigentes, programados o todos. |
 | Productos | `dwc_list_categories` | solo lectura | Categorías (o las que contengan un texto) con su categoría padre y número de productos. |
 | Productos | `dwc_list_brands` | solo lectura | Marcas (fabricantes) con su número de productos. |
+| Productos | `dwc_list_attributes` | solo lectura | Grupos de atributos de las combinaciones (talla, color…) con sus valores e IDs. |
 | Productos | `dwc_list_features` | solo lectura | Características con sus valores predefinidos e IDs. |
 | Productos | `dwc_get_products_missing_content` | solo lectura | Productos con la descripción corta/larga o el meta título/descripción vacíos o demasiado cortos. |
 | Productos | `dwc_get_product_content` | solo lectura | Descripciones y meta SEO de un producto, con su longitud, en el idioma por defecto o en otro. |
 | Productos | `dwc_update_product` | **escritura** | Actualiza precio, precio de coste, regla de IVA, activo, nombre, referencia, EAN/UPC/ISBN/MPN, peso y medidas, visibilidad, disponible para pedido, mostrar precio, cantidad mínima, estado, comportamiento sin stock, URL amigable, textos de disponibilidad, `on_sale` y stock. Solo cambia los campos enviados; nombre, URL y textos de disponibilidad, en el idioma por defecto o en otro (`language`, código ISO). |
+| Productos | `dwc_update_combination` | **escritura** | Edita una combinación: suplemento de precio, referencia, EAN-13, peso y combinación por defecto. |
+| Productos | `dwc_create_combination` | **escritura** | Crea una combinación con un valor de cada atributo, con suplemento de precio, referencia, EAN, peso y stock inicial. |
 | Productos | `dwc_update_combination_stock` | **escritura** | Cambia el stock de una combinación (talla, color…); el total del producto se recalcula. |
 | Productos | `dwc_bulk_update_prices` | **escritura** | Sube o baja precios de una categoría y/o marca en % o importe. Primero devuelve una vista previa; solo aplica con `confirm=true`. |
 | Productos | `dwc_bulk_set_products_active` | **escritura** | Activa o desactiva muchos productos (por IDs y/o categoría, marca, solo sin stock). Primero devuelve una vista previa; solo aplica con `confirm=true`. |

@@ -648,4 +648,61 @@ class ProductCatalogTools
 
         return ['success' => true, 'language' => (string) \Language::getIsoById($idLang), 'features' => $out];
     }
+
+    /**
+     * List combination attributes grouped by attribute group (e.g. "Talla":
+     * S, M, L), to find the ids that dwc_create_combination needs.
+     *
+     * @param string|null $search   Text contained in the group name. Null = all.
+     * @param string|null $language Language ISO code for names. Null = default language.
+     *
+     * @return array<string, mixed>
+     */
+    #[McpTool(
+        name: 'dwc_list_attributes',
+        title: 'List attributes',
+        description: 'Lists combination attribute groups (e.g. Size, Colour) with their values and ids, optionally filtered by group name. Use it to find attribute ids for dwc_create_combination.',
+        annotations: new ToolAnnotations(title: 'List attributes', readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false)
+    )]
+    public function listAttributes(
+        #[Schema(type: 'string', maxLength: 128)]
+        ?string $search = null,
+        #[Schema(type: 'string', maxLength: 5)]
+        ?string $language = null
+    ): array {
+        $idLang = ProductQueryTools::langId($language);
+        if ($idLang === null) {
+            return ['success' => false, 'message' => sprintf('Language "%s" not found or inactive.', (string) $language)];
+        }
+        $db = \Db::getInstance();
+        $groups = $db->executeS(
+            'SELECT g.id_attribute_group, gl.public_name, gl.name
+             FROM `' . _DB_PREFIX_ . 'attribute_group` g
+             LEFT JOIN `' . _DB_PREFIX_ . 'attribute_group_lang` gl ON gl.id_attribute_group = g.id_attribute_group AND gl.id_lang = ' . $idLang
+            . ($search !== null && trim($search) !== '' ? ' WHERE gl.name LIKE \'%' . pSQL(trim($search), true) . '%\' OR gl.public_name LIKE \'%' . pSQL(trim($search), true) . '%\'' : '') . '
+             ORDER BY g.position ASC, g.id_attribute_group ASC'
+        );
+
+        $out = [];
+        foreach (is_array($groups) ? $groups : [] as $g) {
+            $values = $db->executeS(
+                'SELECT a.id_attribute, al.name
+                 FROM `' . _DB_PREFIX_ . 'attribute` a
+                 LEFT JOIN `' . _DB_PREFIX_ . 'attribute_lang` al ON al.id_attribute = a.id_attribute AND al.id_lang = ' . $idLang . '
+                 WHERE a.id_attribute_group = ' . (int) $g['id_attribute_group'] . '
+                 ORDER BY a.position ASC, a.id_attribute ASC'
+            );
+            $out[] = [
+                'id_attribute_group' => (int) $g['id_attribute_group'],
+                'name' => (string) $g['name'],
+                'public_name' => (string) $g['public_name'],
+                'values' => array_map(static fn (array $v): array => [
+                    'id_attribute' => (int) $v['id_attribute'],
+                    'name' => (string) $v['name'],
+                ], is_array($values) ? $values : []),
+            ];
+        }
+
+        return ['success' => true, 'language' => (string) \Language::getIsoById($idLang), 'attribute_groups' => $out];
+    }
 }

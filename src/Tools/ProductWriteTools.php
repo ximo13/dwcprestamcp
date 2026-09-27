@@ -14,7 +14,7 @@ use Mcp\Schema\ToolAnnotations;
 
 /**
  * Write tools for products: bulk price and status changes, discounts (specific prices),
- * combination stock, categories, brand, features, image alt texts and tags. All of them MODIFY live store data.
+ * combinations (create, edit, stock), categories, brand, features, image alt texts and tags. All of them MODIFY live store data.
  */
 class ProductWriteTools
 {
@@ -593,6 +593,250 @@ class ProductWriteTools
     }
 
     /**
+     * Edit one combination (size/colour…) of a product. Only the provided
+     * fields change.
+     *
+     * @param int         $id_product           The product ID.
+     * @param int         $id_product_attribute The combination ID (see dwc_get_product_stock).
+     * @param float|null  $price_impact         Price impact on the product price, tax excl. (e.g. 2.5 or -1). Null = unchanged.
+     * @param string|null $reference            Reference (SKU). Empty string clears it. Null = unchanged.
+     * @param string|null $ean13                EAN-13 barcode. Empty string clears it. Null = unchanged.
+     * @param float|null  $weight_impact        Weight added to the product weight, in the shop weight unit. Null = unchanged.
+     * @param bool        $set_default          Make this the default combination. Defaults to false.
+     *
+     * @return array<string, mixed>
+     */
+    #[McpTool(
+        name: 'dwc_update_combination',
+        title: 'Update combination',
+        description: 'Edits one combination (size, colour…) of a product: price impact (tax excl.), reference, EAN-13, weight impact, and optionally makes it the default combination. Only provided fields change; stock is changed with dwc_update_combination_stock. Get combination ids with dwc_get_product_stock. Modifies live store data.',
+        annotations: new ToolAnnotations(title: 'Update combination', readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false)
+    )]
+    public function updateCombination(
+        #[Schema(type: 'integer', minimum: 1)]
+        int $id_product,
+        #[Schema(type: 'integer', minimum: 1)]
+        int $id_product_attribute,
+        #[Schema(type: 'number')]
+        ?float $price_impact = null,
+        #[Schema(type: 'string', maxLength: 64)]
+        ?string $reference = null,
+        #[Schema(type: 'string', maxLength: 13)]
+        ?string $ean13 = null,
+        #[Schema(type: 'number')]
+        ?float $weight_impact = null,
+        bool $set_default = false
+    ): array {
+        if (!self::combinationBelongs($id_product, $id_product_attribute)) {
+            return ['success' => false, 'message' => sprintf('Combination %d does not belong to product %d.', $id_product_attribute, $id_product)];
+        }
+        if ($price_impact === null && $reference === null && $ean13 === null && $weight_impact === null && !$set_default) {
+            return ['success' => false, 'message' => 'Nothing to change: provide at least one field.'];
+        }
+        $error = self::validateCombinationFields($reference, $ean13);
+        if ($error !== null) {
+            return ['success' => false, 'message' => $error];
+        }
+        $product = new \Product($id_product);
+        if (!\Validate::isLoadedObject($product)) {
+            return ['success' => false, 'message' => sprintf('Product %d not found.', $id_product)];
+        }
+        if ($price_impact !== null && (float) $product->price + $price_impact < 0) {
+            return ['success' => false, 'message' => 'The price impact would make the combination price negative.'];
+        }
+
+        $combination = new \Combination($id_product_attribute);
+        $changes = [];
+        if ($price_impact !== null) {
+            $combination->price = $price_impact;
+            $changes['price_impact_tax_excl'] = round($price_impact, 6);
+        }
+        if ($reference !== null) {
+            $combination->reference = trim($reference);
+            $changes['reference'] = trim($reference);
+        }
+        if ($ean13 !== null) {
+            $combination->ean13 = trim($ean13);
+            $changes['ean13'] = trim($ean13);
+        }
+        if ($weight_impact !== null) {
+            $combination->weight = $weight_impact;
+            $changes['weight_impact'] = $weight_impact;
+        }
+
+        try {
+            $saved = (bool) $combination->save();
+            if ($saved && $set_default) {
+                $saved = $product->deleteDefaultAttributes() && $product->setDefaultAttribute($id_product_attribute);
+                $changes['default'] = true;
+            }
+        } catch (\Throwable $e) {
+            return ['success' => false, 'message' => 'Could not save the combination: ' . $e->getMessage()];
+        }
+
+        [$idLang] = ProductQueryTools::ctx();
+
+        return [
+            'success' => $saved,
+            'id_product' => $id_product,
+            'id_product_attribute' => $id_product_attribute,
+            'combination' => ProductQueryTools::combinationLabel(\Db::getInstance(), $id_product_attribute, $idLang),
+            'changes' => $changes,
+            'combination_price_tax_excl' => round((float) $product->price + (float) $combination->price, 2),
+            'message' => $saved ? sprintf('Combination %d updated.', $id_product_attribute) : 'Could not save the combination.',
+        ];
+    }
+
+    /**
+     * Create a new combination (size/colour…) for a product from one
+     * attribute per attribute group.
+     *
+     * @param int         $id_product    The product ID.
+     * @param int[]       $attribute_ids Attribute ids, one per group (see dwc_list_attributes).
+     * @param float       $price_impact  Price impact on the product price, tax excl. Defaults to 0.
+     * @param string|null $reference     Reference (SKU). Null = none.
+     * @param string|null $ean13         EAN-13 barcode. Null = none.
+     * @param float       $weight_impact Weight added to the product weight. Defaults to 0.
+     * @param int         $quantity      Initial stock. Defaults to 0.
+     * @param bool        $set_default   Make it the default combination (always true for the first one). Defaults to false.
+     *
+     * @return array<string, mixed>
+     */
+    #[McpTool(
+        name: 'dwc_create_combination',
+        title: 'Create combination',
+        description: 'Creates a combination (e.g. Size M + Colour Red) for a product from attribute ids, one per attribute group (see dwc_list_attributes), with optional price impact (tax excl.), reference, EAN-13, weight impact and initial stock. If the product already has combinations, the new one must use the same attribute groups. When a product gets its first combination, its stock becomes the sum of its combinations. Modifies live store data.',
+        annotations: new ToolAnnotations(title: 'Create combination', readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: false)
+    )]
+    public function createCombination(
+        #[Schema(type: 'integer', minimum: 1)]
+        int $id_product,
+        #[Schema(type: 'array', items: ['type' => 'integer', 'minimum' => 1], minItems: 1, maxItems: 10)]
+        array $attribute_ids,
+        #[Schema(type: 'number')]
+        float $price_impact = 0.0,
+        #[Schema(type: 'string', maxLength: 64)]
+        ?string $reference = null,
+        #[Schema(type: 'string', maxLength: 13)]
+        ?string $ean13 = null,
+        #[Schema(type: 'number')]
+        float $weight_impact = 0.0,
+        #[Schema(type: 'integer', minimum: 0)]
+        int $quantity = 0,
+        bool $set_default = false
+    ): array {
+        $product = new \Product($id_product);
+        if (!\Validate::isLoadedObject($product)) {
+            return ['success' => false, 'message' => sprintf('Product %d not found.', $id_product)];
+        }
+        if ((int) $product->cache_is_pack === 1 || (bool) $product->is_virtual) {
+            return ['success' => false, 'message' => 'Packs and virtual products cannot have combinations.'];
+        }
+        if ($quantity < 0) {
+            return ['success' => false, 'message' => 'Quantity cannot be negative.'];
+        }
+        if ((float) $product->price + $price_impact < 0) {
+            return ['success' => false, 'message' => 'The price impact would make the combination price negative.'];
+        }
+        $error = self::validateCombinationFields($reference, $ean13);
+        if ($error !== null) {
+            return ['success' => false, 'message' => $error];
+        }
+
+        $ids = array_values(array_unique(array_map('intval', $attribute_ids)));
+        if ($ids === []) {
+            return ['success' => false, 'message' => 'Provide at least one attribute id.'];
+        }
+        $db = \Db::getInstance();
+        $rows = $db->executeS('SELECT id_attribute, id_attribute_group FROM `' . _DB_PREFIX_ . 'attribute` WHERE id_attribute IN (' . implode(',', $ids) . ')');
+        $groupOf = [];
+        foreach (is_array($rows) ? $rows : [] as $r) {
+            $groupOf[(int) $r['id_attribute']] = (int) $r['id_attribute_group'];
+        }
+        $missing = array_values(array_diff($ids, array_keys($groupOf)));
+        if ($missing !== []) {
+            return ['success' => false, 'message' => 'Unknown attribute ids: ' . implode(', ', $missing) . '. See dwc_list_attributes.'];
+        }
+        $groups = array_values($groupOf);
+        if (count($groups) !== count(array_unique($groups))) {
+            return ['success' => false, 'message' => 'Use only one attribute per attribute group.'];
+        }
+        sort($groups);
+
+        $existing = $db->executeS(
+            'SELECT pa.id_product_attribute, GROUP_CONCAT(pac.id_attribute ORDER BY pac.id_attribute) AS attrs,
+                    GROUP_CONCAT(DISTINCT a.id_attribute_group ORDER BY a.id_attribute_group) AS grps
+             FROM `' . _DB_PREFIX_ . 'product_attribute` pa
+             INNER JOIN `' . _DB_PREFIX_ . 'product_attribute_combination` pac ON pac.id_product_attribute = pa.id_product_attribute
+             INNER JOIN `' . _DB_PREFIX_ . 'attribute` a ON a.id_attribute = pac.id_attribute
+             WHERE pa.id_product = ' . $id_product . '
+             GROUP BY pa.id_product_attribute'
+        );
+        $existing = is_array($existing) ? $existing : [];
+        $sortedIds = $ids;
+        sort($sortedIds);
+        foreach ($existing as $e) {
+            if ((string) $e['attrs'] === implode(',', $sortedIds)) {
+                return ['success' => false, 'message' => sprintf('Product %d already has this combination (id %d).', $id_product, (int) $e['id_product_attribute'])];
+            }
+        }
+        if ($existing !== [] && (string) $existing[0]['grps'] !== implode(',', $groups)) {
+            return ['success' => false, 'message' => 'The product\'s combinations use other attribute groups; use one attribute of each of the same groups (see dwc_get_product_stock).'];
+        }
+
+        [$idLang, $idShop] = ProductQueryTools::ctx();
+        $firstCombination = $existing === [];
+        $baseStockBefore = $firstCombination ? (int) \StockAvailable::getQuantityAvailableByProduct($id_product, 0, $idShop) : null;
+
+        if (!\Combination::isFeatureActive()) {
+            \Configuration::updateGlobalValue('PS_COMBINATION_FEATURE_ACTIVE', 1);
+        }
+
+        $combination = new \Combination();
+        $combination->id_product = $id_product;
+        $combination->price = $price_impact;
+        $combination->weight = $weight_impact;
+        $combination->reference = $reference !== null ? trim($reference) : '';
+        $combination->ean13 = $ean13 !== null ? trim($ean13) : '';
+        $combination->minimal_quantity = 1;
+        // Only one default per product (unique key): another one is switched afterwards.
+        $combination->default_on = $firstCombination;
+
+        try {
+            if (!$combination->add()) {
+                return ['success' => false, 'message' => 'Could not create the combination.'];
+            }
+            $combination->setAttributes($ids);
+            if ($set_default && !$firstCombination) {
+                $product->deleteDefaultAttributes();
+                $product->setDefaultAttribute((int) $combination->id);
+            }
+            // add_movement=false: no employee exists in an API request (see ProductUpdateTool).
+            \StockAvailable::setQuantity($id_product, (int) $combination->id, $quantity, null, false);
+        } catch (\Throwable $e) {
+            return ['success' => false, 'message' => 'Could not create the combination: ' . $e->getMessage()];
+        }
+
+        $out = [
+            'success' => true,
+            'id_product' => $id_product,
+            'id_product_attribute' => (int) $combination->id,
+            'combination' => ProductQueryTools::combinationLabel($db, (int) $combination->id, $idLang),
+            'price_impact_tax_excl' => $price_impact,
+            'combination_price_tax_excl' => round((float) $product->price + $price_impact, 2),
+            'quantity' => $quantity,
+            'default' => $firstCombination || $set_default,
+            'product_total_quantity' => (int) \StockAvailable::getQuantityAvailableByProduct($id_product, 0, $idShop),
+            'message' => sprintf('Combination %d created for product %d.', (int) $combination->id, $id_product),
+        ];
+        if ($firstCombination && $baseStockBefore > 0) {
+            $out['warning'] = sprintf('This is the product\'s first combination: its stock is now the sum of its combinations (it had %d units without combinations).', $baseStockBefore);
+        }
+
+        return $out;
+    }
+
+    /**
      * Add or remove categories of a product and/or change its default
      * (main) category. The product always keeps at least one category.
      *
@@ -1129,6 +1373,18 @@ class ProductWriteTools
         }
 
         return 0;
+    }
+
+    private static function validateCombinationFields(?string $reference, ?string $ean13): ?string
+    {
+        if ($reference !== null && trim($reference) !== '' && !\Validate::isReference(trim($reference))) {
+            return 'Invalid reference.';
+        }
+        if ($ean13 !== null && trim($ean13) !== '' && !\Validate::isEan13(trim($ean13))) {
+            return 'Invalid EAN-13: use up to 13 digits.';
+        }
+
+        return null;
     }
 
     private static function combinationBelongs(int $idProduct, int $idProductAttribute): bool
