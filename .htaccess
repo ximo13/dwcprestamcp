@@ -30,13 +30,7 @@
 # answer every request in the folder with a 500. The OAuth discovery URLs are
 # mapped from the shop's root .htaccess instead (see Dwcprestamcp::updateRootHtaccess).
 
-# Exempt this endpoint from ModSecurity/WAF rules that block cookieless or
-# referer-less POST requests (common on LiteSpeed/OVH shared hosting). Only
-# mcp.php and oauth.php are reachable in this directory, so the store's overall security is
-# unaffected — and the endpoint still requires a valid Bearer token.
-<IfModule mod_security2.c>
-    SecRuleEngine Off
-</IfModule>
-<IfModule mod_security.c>
-    SecRuleEngine Off
-</IfModule>
+# No ModSecurity directives either: "SecRuleEngine Off" in an .htaccess makes
+# many hosts (ModSecurity loaded but not overridable) answer every request in
+# the folder with a 500. If the host's WAF blocks the endpoint, ask the host to
+# whitelist modules/dwcprestamcp/mcp.php and oauth.php.

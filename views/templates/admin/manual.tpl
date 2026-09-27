@@ -310,7 +310,7 @@ composer install --no-dev</code></pre>
                     <li><strong>HTTPS siempre en producción.</strong></li>
                     <li><strong>Anti DNS-rebinding:</strong> lista blanca de hosts (<code>localhost</code>, <code>127.0.0.1</code>, <code>[::1]</code>, <code>PS_SHOP_DOMAIN</code>, <code>PS_SHOP_DOMAIN_SSL</code>).</li>
                     <li><strong>CORS</strong> mediante middleware.</li>
-                    <li><strong>.htaccess propio:</strong> bloquea todos los <code>.php</code> del módulo salvo <code>mcp.php</code> y <code>oauth.php</code>, y los exime del WAF (LiteSpeed/OVH).</li>
+                    <li><strong>.htaccess propio:</strong> bloquea todos los <code>.php</code> del módulo salvo <code>mcp.php</code> y <code>oauth.php</code>, sin tocar el WAF del hosting (si lo bloquea, pide al hosting que excluya esos dos archivos).</li>
                     <li><strong>.htaccess raíz:</strong> si la tienda está en la raíz del dominio, el módulo añade al principio unas reglas marcadas con <code>~~dwcprestamcp-oauth~~</code> para servir <code>/.well-known/</code> (descubrimiento OAuth). PrestaShop las conserva al regenerar el archivo y se quitan al desinstalar.</li>
                 </ul>
             </div>
@@ -323,6 +323,7 @@ composer install --no-dev</code></pre>
                     <tbody>
                         <tr><td>401 Unauthorized</td><td>Token mal copiado o regenerado</td><td>Copia de nuevo el token; revisa <code>Authorization: Bearer ...</code></td></tr>
                         <tr><td>500 "MCP dependencies are not installed"</td><td>Falta <code>vendor/autoload.php</code></td><td><code>composer install --no-dev</code> en el módulo</td></tr>
+                        <tr><td>Error 500 en todo <code>modules/dwcprestamcp/</code>, incluso <code>logo.png</code></td><td>El hosting rechaza alguna orden del <code>.htaccess</code> del módulo</td><td>Actualiza a 2.13.1 o posterior; si sigue, el <code>error.log</code> de Apache indica la línea</td></tr>
                         <tr><td>El WAF bloquea el endpoint</td><td>Regla ModSecurity del hosting</td><td>Usa el endpoint físico <code>.../mcp.php</code></td></tr>
                         <tr><td>ChatGPT o Claude.ai no abren la página de autorización</td><td>No encuentran el descubrimiento OAuth (<code>/.well-known/</code>)</td><td>Comprueba que la actualización a 2.12.0 se ha ejecutado y que abre <code>https://TU-TIENDA.tld/modules/dwcprestamcp/.well-known/openid-configuration</code>. En Nginx, añade a mano las rutas <code>/.well-known/</code> hacia <code>modules/dwcprestamcp/oauth.php/&lt;documento&gt;</code></td></tr>
                         <tr><td>&laquo;Aplicación desconocida&raquo; en la página de autorización</td><td>El conector se registró antes de reinstalar el módulo</td><td>Borra el conector en el cliente de IA y vuelve a añadirlo</td></tr>

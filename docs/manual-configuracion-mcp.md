@@ -221,10 +221,10 @@ Si ves esos datos, el endpoint, el token y las herramientas están operativos.
   dominio no configurado en PrestaShop, la petición se rechaza.
 - **CORS** activo mediante middleware.
 - **`.htaccess` propio del módulo.** Bloquea por defecto todos los `.php` de la
-  carpeta y **solo** deja accesibles `mcp.php` y `oauth.php`. Además los exime de las
-  reglas de ModSecurity/WAF que en algunos hostings (LiteSpeed/OVH) bloquean los
-  POST sin cookie ni referer. Como solo esos dos archivos son accesibles, la
-  seguridad global de la tienda no se ve afectada, y el endpoint sigue exigiendo token.
+  carpeta y **solo** deja accesibles `mcp.php` y `oauth.php`. No toca el
+  ModSecurity/WAF del hosting: muchos hostings devuelven error 500 en toda la
+  carpeta si un `.htaccess` intenta desactivarlo. Si el WAF bloquea el endpoint,
+  pide al hosting que excluya `modules/dwcprestamcp/mcp.php` y `oauth.php`.
 - **`.htaccess` raíz.** Si la tienda está en la raíz del dominio, el módulo
   añade al principio unas reglas marcadas con `~~dwcprestamcp-oauth~~` que
   sirven `/.well-known/` (descubrimiento OAuth). PrestaShop las conserva al
@@ -238,6 +238,7 @@ Si ves esos datos, el endpoint, el token y las herramientas están operativos.
 |---|---|---|
 | **401 Unauthorized** | Token ausente, mal copiado o regenerado | Copia de nuevo el token desde la página de configuración; revisa la cabecera `Authorization: Bearer ...` |
 | **Error 500 "MCP dependencies are not installed"** | Falta `vendor/autoload.php` | Ejecuta `composer install --no-dev` dentro de `modules/dwcprestamcp`, o instala el ZIP con `vendor/` incluido |
+| **Error 500 en todo lo que hay bajo `modules/dwcprestamcp/`** (incluso `logo.png`) | El hosting rechaza alguna orden del `.htaccess` del módulo | Actualiza a 2.13.1 o posterior; si sigue, mira el `error.log` de Apache, que indica la línea rechazada |
 | **El endpoint no responde / lo bloquea el WAF** | Regla ModSecurity/WAF del hosting | Usa el endpoint físico `.../mcp.php` (no la URL amigable): trae el `.htaccess` que lo exime del WAF |
 | **ChatGPT/Claude.ai no abren la página de autorización** | No encuentran el descubrimiento OAuth | Comprueba que se ejecutó la actualización a 2.12.0 y que abre `https://TU-TIENDA.tld/modules/dwcprestamcp/.well-known/openid-configuration`. En Nginx, añade las rutas `/.well-known/` hacia `modules/dwcprestamcp/oauth.php/<documento>` |
 | **«Aplicación desconocida»** en la página de autorización | El conector se registró antes de reinstalar el módulo | Borra el conector en el cliente de IA y vuelve a añadirlo |

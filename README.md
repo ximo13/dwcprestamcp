@@ -147,7 +147,7 @@ enable the token as a URL parameter (`mcp.php?key=…`, disabled by default).
 
 ```
 AI client ──HTTP(S)+Bearer──▶ modules/dwcprestamcp/mcp.php   (physical endpoint)
-                                    │  (own .htaccess: allow + WAF exempt)
+                                    │  (own .htaccess: allow only this file)
                                     ▼
                          DWC\PrestaMcp\Http\McpHttpHandler
                                     │  (auth, PSR-7, middleware)
@@ -161,8 +161,9 @@ AI client ──HTTP(S)+Bearer──▶ modules/dwcprestamcp/mcp.php   (physical
 The same handler is also reachable via the friendly URL
 `/module/dwcprestamcp/mcp` (front controller), but the physical `mcp.php` is the
 recommended endpoint: it ships its own `.htaccess` that grants access to just
-that file and exempts it from ModSecurity/WAF rules which, on some hosts
-(LiteSpeed/OVH), block API POSTs lacking a Referer/Cookie. The endpoint stays
+that file (and `oauth.php`). It deliberately contains no rewrite or
+ModSecurity directives, which many hosts reject with a 500 for the whole
+folder; if a host WAF blocks the endpoint, ask the host to whitelist it. The endpoint stays
 protected by the Bearer token (the static token or an OAuth access token).
 OAuth endpoints live in `oauth.php` (`oauth.php/authorize`, `/token`,
 `/register`…), handled by `DWC\PrestaMcp\OAuth\OAuthServer`.

@@ -7,8 +7,7 @@
  *
  * Unlike the friendly-URL front controller (/module/dwcprestamcp/mcp), this
  * physical file is governed by the module's own .htaccess, which grants access
- * to just this file and exempts it from ModSecurity/WAF rules that block
- * cookieless/referer-less POSTs (common on LiteSpeed/OVH shared hosting).
+ * to just this file (and oauth.php) while keeping the other PHP files private.
  * The endpoint is still protected by the module's Bearer-token auth.
  *
  * @author  DWC
@@ -35,6 +34,6 @@ if (!is_file($autoload)) {
 require_once $autoload;
 
 $module = Module::getInstanceByName('dwcprestamcp');
-$version = ($module instanceof Module) ? (string) $module->version : '2.13.0';
+$version = ($module instanceof Module) ? (string) $module->version : '2.13.1';
 
 DWC\PrestaMcp\Http\McpHttpHandler::handle($moduleDir, $version);
