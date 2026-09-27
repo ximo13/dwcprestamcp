@@ -87,6 +87,7 @@ The exact endpoint URL is shown on the module's configuration page.
 | `dwc_get_product_discounts`   | read-only | Product discounts (specific prices): reduction, dates, restrictions; active, upcoming or all. |
 | `dwc_list_categories`         | read-only | Categories (optionally filtered by name) with parent and product count. |
 | `dwc_list_brands`             | read-only | Brands (manufacturers) with product count. |
+| `dwc_filter_products`         | read-only | Products by text, category, brand, active status, price range and stock, with sorting and paging. |
 | `dwc_list_features`           | read-only | Features with their predefined values and ids. |
 | `dwc_get_orders_by_status`    | read-only | Recent orders, optionally filtered by status name or state id.    |
 | `dwc_get_sales_by_date_range` | read-only | Revenue, order count and average order value for a date range.    |
@@ -97,8 +98,10 @@ The exact endpoint URL is shown on the module's configuration page.
 | `dwc_get_product_content`     | read-only | A product's descriptions and SEO meta (with lengths) for review/improvement. |
 | `dwc_update_product`          | **write** | Update a product: price, cost price, tax rules group, active, name, reference, EAN/UPC/ISBN/MPN, weight and dimensions, visibility, orderable, show price, minimal quantity, condition, out-of-stock behaviour, friendly URL, availability labels, on-sale, stock (only provided fields change; translated fields in one language, `language` ISO code). |
 | `dwc_update_combination_stock` | **write** | Set the stock of one combination (size/colour); the product total is recalculated. |
+| `dwc_bulk_set_products_active` | **write** | Activate/deactivate many products (ids and/or category, brand, only out of stock). Preview first; applies only with `confirm=true`. |
 | `dwc_bulk_update_prices`      | **write** | Raise/lower prices of a category and/or brand by % or amount. Preview first; applies only with `confirm=true`. |
 | `dwc_create_product_discount` | **write** | Create a discount (percentage or amount), optionally between two dates. |
+| `dwc_update_product_discount` | **write** | Change an existing discount: reduction, dates, minimum quantity (not those from catalog price rules). |
 | `dwc_delete_product_discount` | **write** | Delete a discount (not those from catalog price rules). |
 | `dwc_update_product_categories` | **write** | Add/remove categories of a product and set its main category. |
 | `dwc_set_product_brand`       | **write** | Set or remove the brand of a product. |
@@ -117,7 +120,7 @@ The exact endpoint URL is shown on the module's configuration page.
 - Always serve it over **HTTPS** in production.
 - Most bundled tools are **read-only**. The **write** tools (marked above)
   modify live store data and are flagged with `destructiveHint`, so clients
-  ask for confirmation. `dwc_bulk_update_prices` additionally enforces a
+  ask for confirmation. `dwc_bulk_update_prices` and `dwc_bulk_set_products_active` additionally enforce a
   server-side preview: nothing changes until it is called with `confirm=true`.
   Add new write tools deliberately (see [CONTRIBUTING.md](CONTRIBUTING.md)).
 

@@ -13,7 +13,7 @@ use Mcp\Capability\Attribute\Schema;
 use Mcp\Schema\ToolAnnotations;
 
 /**
- * Write tools for products: bulk price changes, discounts (specific prices),
+ * Write tools for products: bulk price and status changes, discounts (specific prices),
  * combination stock, categories, brand, features, image alt texts and tags. All of them MODIFY live store data.
  */
 class ProductWriteTools
@@ -23,6 +23,11 @@ class ProductWriteTools
 
     /** How many before/after rows the bulk price response shows. */
     private const BULK_SAMPLE = 20;
+
+    /** Hard cap on how many products a single bulk activate/deactivate may touch. */
+    private const BULK_STATUS_MAX_PRODUCTS = 500;
+
+    private const NO_DATE = '0000-00-00 00:00:00';
 
     /**
      * Change the base price (tax excl.) of every product in a category and/or
@@ -80,15 +85,11 @@ class ProductWriteTools
 
         $where = [];
         if ($id_category !== null) {
-            $cat = $db->executeS('SELECT nleft, nright FROM `' . _DB_PREFIX_ . 'category` WHERE id_category = ' . (int) $id_category);
-            if (!is_array($cat) || $cat === []) {
+            $cond = ProductQueryTools::categoryCondition($db, $id_category, $include_subcategories);
+            if ($cond === null) {
                 return ['success' => false, 'message' => sprintf('Category %d not found.', $id_category)];
             }
-            $catFilter = $include_subcategories
-                ? 'SELECT c.id_category FROM `' . _DB_PREFIX_ . 'category` c WHERE c.nleft >= ' . (int) $cat[0]['nleft'] . ' AND c.nright <= ' . (int) $cat[0]['nright']
-                : (string) (int) $id_category;
-            $where[] = 'EXISTS (SELECT 1 FROM `' . _DB_PREFIX_ . 'category_product` cp
-                        WHERE cp.id_product = p.id_product AND cp.id_category IN (' . $catFilter . '))';
+            $where[] = $cond;
         }
         if ($id_manufacturer !== null) {
             $where[] = 'p.id_manufacturer = ' . (int) $id_manufacturer;
@@ -165,6 +166,142 @@ class ProductWriteTools
             'products_failed' => count($changes) - $updated,
             'sample' => $sample,
             'message' => sprintf('%d product prices updated.', $updated),
+        ];
+    }
+
+    /**
+     * Activate or deactivate many products at once, chosen by a list of ids
+     * and/or by category and brand.
+     *
+     * Two-step by design: without confirm=true it only returns a PREVIEW
+     * (how many products change and a sample) and changes nothing. Products
+     * already in the requested state are skipped.
+     *
+     * @param bool       $active                true = activate, false = deactivate.
+     * @param int[]|null $ids                   Product ids. Null = no id filter (then a category or brand is required).
+     * @param int|null   $id_category           Only products in this category. Null = any.
+     * @param int|null   $id_manufacturer       Only products of this brand. Null = any.
+     * @param bool       $include_subcategories Also products of subcategories. Defaults to false.
+     * @param bool       $only_out_of_stock     Only products with stock 0 or less. Defaults to false.
+     * @param bool       $confirm               false = preview only; true = apply. Defaults to false.
+     *
+     * @return array<string, mixed>
+     */
+    #[McpTool(
+        name: 'dwc_bulk_set_products_active',
+        title: 'Bulk activate/deactivate products',
+        description: 'Activates or deactivates many products at once, chosen by a list of product ids and/or by category (optionally with subcategories) and brand, optionally only those out of stock. Products already in that state are skipped. Without confirm=true it only returns a preview and changes nothing: show it to the merchant and only call again with confirm=true after explicit approval. Modifies live store data.',
+        annotations: new ToolAnnotations(title: 'Bulk activate/deactivate products', readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false)
+    )]
+    public function bulkSetProductsActive(
+        bool $active,
+        #[Schema(type: 'array', items: ['type' => 'integer', 'minimum' => 1], minItems: 1, maxItems: 500)]
+        ?array $ids = null,
+        #[Schema(type: 'integer', minimum: 1)]
+        ?int $id_category = null,
+        #[Schema(type: 'integer', minimum: 1)]
+        ?int $id_manufacturer = null,
+        bool $include_subcategories = false,
+        bool $only_out_of_stock = false,
+        bool $confirm = false
+    ): array {
+        $ids = array_values(array_unique(array_filter(array_map('intval', $ids ?? []), static function (int $id): bool {
+            return $id > 0;
+        })));
+        if ($ids === [] && $id_category === null && $id_manufacturer === null) {
+            return ['success' => false, 'message' => 'Provide ids and/or id_category or id_manufacturer.'];
+        }
+        if (count($ids) > self::BULK_STATUS_MAX_PRODUCTS) {
+            return ['success' => false, 'message' => sprintf('At most %d ids per call.', self::BULK_STATUS_MAX_PRODUCTS)];
+        }
+
+        [$idLang, $idShop] = ProductQueryTools::ctx();
+        $db = \Db::getInstance();
+
+        $where = ['ps.active = ' . ($active ? 0 : 1)];
+        if ($ids !== []) {
+            $where[] = 'p.id_product IN (' . implode(',', $ids) . ')';
+        }
+        if ($id_category !== null) {
+            $cond = ProductQueryTools::categoryCondition($db, $id_category, $include_subcategories);
+            if ($cond === null) {
+                return ['success' => false, 'message' => sprintf('Category %d not found.', $id_category)];
+            }
+            $where[] = $cond;
+        }
+        if ($id_manufacturer !== null) {
+            $where[] = 'p.id_manufacturer = ' . (int) $id_manufacturer;
+        }
+        if ($only_out_of_stock) {
+            $where[] = 'COALESCE(sa.quantity, 0) <= 0';
+        }
+
+        $rows = $db->executeS(
+            'SELECT p.id_product, pl.name, p.reference, COALESCE(sa.quantity, 0) AS quantity
+             FROM `' . _DB_PREFIX_ . 'product` p
+             INNER JOIN `' . _DB_PREFIX_ . 'product_shop` ps ON ps.id_product = p.id_product AND ps.id_shop = ' . $idShop . '
+             INNER JOIN `' . _DB_PREFIX_ . 'product_lang` pl
+                ON pl.id_product = p.id_product AND pl.id_lang = ' . $idLang . ' AND pl.id_shop = ' . $idShop . '
+             LEFT JOIN `' . _DB_PREFIX_ . 'stock_available` sa
+                ON sa.id_product = p.id_product AND sa.id_product_attribute = 0 AND sa.id_shop = ' . $idShop . '
+             WHERE ' . implode(' AND ', $where) . '
+             ORDER BY p.id_product ASC
+             LIMIT ' . (self::BULK_STATUS_MAX_PRODUCTS + 1)
+        );
+        $rows = is_array($rows) ? $rows : [];
+        $action = $active ? 'activate' : 'deactivate';
+        if ($rows === []) {
+            return ['success' => true, 'applied' => false, 'products_affected' => 0, 'message' => sprintf('No products to %s: none match or they are all already %s.', $action, $active ? 'active' : 'disabled')];
+        }
+        if (count($rows) > self::BULK_STATUS_MAX_PRODUCTS) {
+            return ['success' => false, 'message' => sprintf('More than %d products match; narrow the filters.', self::BULK_STATUS_MAX_PRODUCTS)];
+        }
+
+        $sample = array_map(static function (array $r): array {
+            return ['id_product' => (int) $r['id_product'], 'name' => (string) $r['name'], 'reference' => (string) $r['reference'], 'quantity' => (int) $r['quantity']];
+        }, array_slice($rows, 0, self::BULK_SAMPLE));
+
+        if (!$confirm) {
+            return [
+                'success' => true,
+                'applied' => false,
+                'preview' => true,
+                'action' => $action,
+                'products_affected' => count($rows),
+                'sample' => $sample,
+                'message' => 'Preview only, nothing changed. Show this to the merchant and call again with confirm=true to apply.',
+            ];
+        }
+
+        $updated = 0;
+        $failed = [];
+        foreach ($rows as $r) {
+            $product = new \Product((int) $r['id_product']);
+            if (!\Validate::isLoadedObject($product)) {
+                $failed[] = (int) $r['id_product'];
+                continue;
+            }
+            $product->active = $active ? 1 : 0;
+            try {
+                $ok = (bool) $product->save();
+            } catch (\Throwable $e) {
+                $ok = false;
+            }
+            if ($ok) {
+                ++$updated;
+            } else {
+                $failed[] = (int) $r['id_product'];
+            }
+        }
+
+        return [
+            'success' => $failed === [],
+            'applied' => true,
+            'action' => $action,
+            'products_updated' => $updated,
+            'products_failed' => $failed,
+            'sample' => $sample,
+            'message' => sprintf('%d products %s.', $updated, $active ? 'activated' : 'deactivated'),
         ];
     }
 
@@ -301,6 +438,109 @@ class ProductWriteTools
             'id_specific_price' => $id_specific_price,
             'id_product' => (int) $sp->id_product,
             'message' => $deleted ? sprintf('Discount %d deleted.', $id_specific_price) : 'Could not delete the discount.',
+        ];
+    }
+
+    /**
+     * Change an existing discount (specific price). Only the provided fields
+     * change. Discounts generated by catalog price rules cannot be edited here.
+     *
+     * @param int         $id_specific_price The discount id (see dwc_get_product_discounts).
+     * @param string|null $reduction_type    percentage | amount. Null = unchanged.
+     * @param float|null  $reduction         Percentage (e.g. 15 = 15 %) or amount. Null = unchanged; required when changing the type.
+     * @param string|null $from              Start date (YYYY-MM-DD or YYYY-MM-DD HH:MM:SS). Empty string = no start date. Null = unchanged.
+     * @param string|null $to                End date (a bare date means end of that day). Empty string = no end date. Null = unchanged.
+     * @param int|null    $from_quantity     Minimum quantity. Null = unchanged.
+     * @param bool|null   $tax_included      For amount discounts: the amount includes tax. Null = unchanged.
+     *
+     * @return array<string, mixed>
+     */
+    #[McpTool(
+        name: 'dwc_update_product_discount',
+        title: 'Update product discount',
+        description: 'Changes an existing product discount (specific price) by its id, as listed by dwc_get_product_discounts: reduction (percentage or amount), start and end dates (empty string removes a date), minimum quantity and whether an amount includes tax. Only provided fields change. Discounts created by catalog price rules are refused. Modifies live store data.',
+        annotations: new ToolAnnotations(title: 'Update product discount', readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false)
+    )]
+    public function updateProductDiscount(
+        #[Schema(type: 'integer', minimum: 1)]
+        int $id_specific_price,
+        #[Schema(type: 'string', enum: ['percentage', 'amount'])]
+        ?string $reduction_type = null,
+        #[Schema(type: 'number', minimum: 0)]
+        ?float $reduction = null,
+        #[Schema(type: 'string', maxLength: 19)]
+        ?string $from = null,
+        #[Schema(type: 'string', maxLength: 19)]
+        ?string $to = null,
+        #[Schema(type: 'integer', minimum: 1)]
+        ?int $from_quantity = null,
+        ?bool $tax_included = null
+    ): array {
+        $sp = new \SpecificPrice($id_specific_price);
+        if (!\Validate::isLoadedObject($sp)) {
+            return ['success' => false, 'message' => sprintf('Discount %d not found.', $id_specific_price)];
+        }
+        if ((int) $sp->id_specific_price_rule > 0) {
+            return ['success' => false, 'message' => 'This discount comes from a catalog price rule; change the rule in the back office instead.'];
+        }
+        if ((int) $sp->id_cart > 0) {
+            return ['success' => false, 'message' => 'This discount belongs to a specific cart and cannot be edited here.'];
+        }
+        if ($reduction_type === null && $reduction === null && $from === null && $to === null && $from_quantity === null && $tax_included === null) {
+            return ['success' => false, 'message' => 'Nothing to change: provide at least one field.'];
+        }
+
+        $currentType = $sp->reduction_type === 'percentage' ? 'percentage' : 'amount';
+        $type = $reduction_type ?? $currentType;
+        if ($type !== 'percentage' && $type !== 'amount') {
+            return ['success' => false, 'message' => 'reduction_type must be percentage or amount.'];
+        }
+        if ($type !== $currentType && $reduction === null) {
+            return ['success' => false, 'message' => 'Changing the reduction type also requires the new reduction.'];
+        }
+        if ($reduction !== null && ($reduction <= 0 || ($type === 'percentage' && $reduction > 100))) {
+            return ['success' => false, 'message' => 'reduction must be > 0 (and at most 100 for a percentage).'];
+        }
+
+        $fromDate = $from === null ? ($sp->from === self::NO_DATE ? null : (string) $sp->from) : self::parseDate($from, false);
+        $toDate = $to === null ? ($sp->to === self::NO_DATE ? null : (string) $sp->to) : self::parseDate($to, true);
+        if ($fromDate === false || $toDate === false) {
+            return ['success' => false, 'message' => 'Invalid date. Use YYYY-MM-DD or YYYY-MM-DD HH:MM:SS, or an empty string to remove it.'];
+        }
+        if ($fromDate !== null && $toDate !== null && $toDate <= $fromDate) {
+            return ['success' => false, 'message' => 'The end date must be after the start date.'];
+        }
+
+        if ($reduction !== null) {
+            $sp->reduction = $type === 'percentage' ? $reduction / 100 : $reduction;
+        }
+        $sp->reduction_type = $type;
+        if ($tax_included !== null) {
+            $sp->reduction_tax = $tax_included ? 1 : 0;
+        }
+        if ($from_quantity !== null) {
+            $sp->from_quantity = $from_quantity;
+        }
+        $sp->from = $fromDate ?? self::NO_DATE;
+        $sp->to = $toDate ?? self::NO_DATE;
+
+        try {
+            $saved = (bool) $sp->save();
+        } catch (\Throwable $e) {
+            return ['success' => false, 'message' => 'Could not update the discount (another discount with the same conditions and dates may already exist).'];
+        }
+
+        return [
+            'success' => $saved,
+            'id_specific_price' => $id_specific_price,
+            'id_product' => (int) $sp->id_product,
+            'reduction' => $type === 'percentage' ? round((float) $sp->reduction * 100, 2) : round((float) $sp->reduction, 2),
+            'reduction_type' => $type,
+            'reduction_tax_included' => $type === 'percentage' ? null : (bool) $sp->reduction_tax,
+            'from_quantity' => (int) $sp->from_quantity,
+            'from' => $fromDate,
+            'to' => $toDate,
+            'message' => $saved ? sprintf('Discount %d updated.', $id_specific_price) : 'Could not update the discount.',
         ];
     }
 

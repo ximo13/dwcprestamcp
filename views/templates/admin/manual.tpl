@@ -92,6 +92,7 @@
                         <ol class="dwc-toc-sub">
                             <li><a href="#dwc-tool-low-stock">Ver productos con stock bajo <span class="dwc-toc-badge read">consulta</span></a></li>
                             <li><a href="#dwc-tool-search-products">Buscar un producto <span class="dwc-toc-badge read">consulta</span></a></li>
+                            <li><a href="#dwc-tool-filter-products">Filtrar productos <span class="dwc-toc-badge read">consulta</span></a></li>
                             <li><a href="#dwc-tool-product-stock">Ver el stock de un producto <span class="dwc-toc-badge read">consulta</span></a></li>
                             <li><a href="#dwc-tool-product-details">Ver la ficha completa de un producto <span class="dwc-toc-badge read">consulta</span></a></li>
                             <li><a href="#dwc-tool-low-stock-combinations">Ver combinaciones que se agotan <span class="dwc-toc-badge read">consulta</span></a></li>
@@ -104,8 +105,10 @@
                             <li><a href="#dwc-tool-list-features">Ver las características <span class="dwc-toc-badge read">consulta</span></a></li>
                             <li><a href="#dwc-tool-update-product">Actualizar un producto <span class="dwc-toc-badge write">modifica</span></a></li>
                             <li><a href="#dwc-tool-update-combination-stock">Actualizar el stock de una combinación <span class="dwc-toc-badge write">modifica</span></a></li>
+                            <li><a href="#dwc-tool-bulk-set-active">Activar o desactivar productos en bloque <span class="dwc-toc-badge write">modifica</span></a></li>
                             <li><a href="#dwc-tool-bulk-update-prices">Cambiar precios en bloque <span class="dwc-toc-badge write">modifica</span></a></li>
                             <li><a href="#dwc-tool-create-discount">Crear un descuento <span class="dwc-toc-badge write">modifica</span></a></li>
+                            <li><a href="#dwc-tool-update-discount">Cambiar un descuento <span class="dwc-toc-badge write">modifica</span></a></li>
                             <li><a href="#dwc-tool-delete-discount">Quitar un descuento <span class="dwc-toc-badge write">modifica</span></a></li>
                             <li><a href="#dwc-tool-update-categories">Cambiar las categorías de un producto <span class="dwc-toc-badge write">modifica</span></a></li>
                             <li><a href="#dwc-tool-set-brand">Cambiar la marca de un producto <span class="dwc-toc-badge write">modifica</span></a></li>
@@ -347,6 +350,19 @@ composer install --no-dev</code></pre>
                 </div>
             </div>
 
+            <!-- ---------- Filtrar productos ---------- -->
+            <div id="dwc-tool-filter-products" style="padding-top: 25px;">
+                <h5>Filtrar productos &nbsp;<span class="label label-read">consulta</span></h5>
+                <p>Lista los productos que cumplen <strong>varios filtros a la vez</strong>: texto en el nombre o la referencia, <strong>categoría</strong> (con o sin subcategorías), <strong>marca</strong>, activos o desactivados, <strong>rango de precio</strong> (sin IVA) y con o sin <strong>stock</strong>. Se pueden ordenar por nombre, precio, stock o los más nuevos, e indica cuántos hay en total.</p>
+
+                <p><strong>Ejemplos de frases:</strong></p>
+                <div class="dwc-example">
+                    <p>&ldquo;¿Qué productos de la marca Satisfyer están sin stock?&rdquo;</p>
+                    <p>&ldquo;Lista los productos activos de la categoría Para ella entre 20 y 50 €.&rdquo;</p>
+                    <p>&ldquo;¿Cuáles son los productos desactivados más caros?&rdquo;</p>
+                </div>
+            </div>
+
             <!-- ---------- Ver el stock de un producto ---------- -->
             <div id="dwc-tool-product-stock" style="padding-top: 25px;">
                 <h5>Ver el stock de un producto &nbsp;<span class="label label-read">consulta</span></h5>
@@ -567,6 +583,22 @@ composer install --no-dev</code></pre>
                 </div>
             </div>
 
+            <!-- ---------- Activar o desactivar productos en bloque ---------- -->
+            <div id="dwc-tool-bulk-set-active" style="padding-top: 25px;">
+                <h5>Activar o desactivar productos en bloque &nbsp;<span class="label label-write">modifica</span></h5>
+                <p><strong>Publica</strong> u <strong>oculta</strong> muchos productos a la vez: una lista de IDs y/o todos los de una categoría (con o sin subcategorías) o marca, y opcionalmente solo los que están <strong>sin stock</strong>. Los que ya están en ese estado no se tocan. Máximo 500 productos por vez.</p>
+                <div class="alert alert-warning">
+                    <strong>Siempre en dos pasos.</strong> Primero el asistente te enseña una <strong>vista previa</strong> con cuántos productos cambian. <strong>No se aplica nada</strong> hasta que tú lo confirmes; lo exige el propio módulo.
+                </div>
+
+                <p><strong>Ejemplos de frases:</strong></p>
+                <div class="dwc-example">
+                    <p>&ldquo;Desactiva los productos sin stock de la marca Shunga.&rdquo;</p>
+                    <p>&ldquo;Activa los productos 12, 38 y 62.&rdquo;</p>
+                    <p>&ldquo;Oculta toda la categoría Navidad, incluidas sus subcategorías.&rdquo;</p>
+                </div>
+            </div>
+
             <!-- ---------- Cambiar precios en bloque ---------- -->
             <div id="dwc-tool-bulk-update-prices" style="padding-top: 25px;">
                 <h5>Cambiar precios en bloque &nbsp;<span class="label label-write">modifica</span></h5>
@@ -593,6 +625,19 @@ composer install --no-dev</code></pre>
                     <p>&ldquo;Pon un 15 % de descuento al producto 123 hasta el 31 de diciembre.&rdquo;</p>
                     <p>&ldquo;Rebaja 5 € el 123 del 1 al 15 de noviembre.&rdquo;</p>
                     <p>&ldquo;Descuento del 20 % en la talla M del 123 este fin de semana.&rdquo;</p>
+                </div>
+            </div>
+
+            <!-- ---------- Cambiar un descuento ---------- -->
+            <div id="dwc-tool-update-discount" style="padding-top: 25px;">
+                <h5>Cambiar un descuento &nbsp;<span class="label label-write">modifica</span></h5>
+                <p>Modifica una rebaja que ya existe: el <strong>porcentaje o importe</strong>, las <strong>fechas</strong> de inicio y fin (también quitarlas para que no caduque) y la cantidad mínima. Solo cambia lo que pidas. El asistente primero busca la rebaja con &ldquo;Ver descuentos de productos&rdquo;. Las que vienen de una <em>regla de precios del catálogo</em> se cambian en el back office.</p>
+
+                <p><strong>Ejemplos de frases:</strong></p>
+                <div class="dwc-example">
+                    <p>&ldquo;Alarga hasta el 15 de enero el descuento del producto 123.&rdquo;</p>
+                    <p>&ldquo;Sube al 25 % la rebaja del 123.&rdquo;</p>
+                    <p>&ldquo;Quita la fecha de fin del descuento del 123.&rdquo;</p>
                 </div>
             </div>
 

@@ -196,6 +196,7 @@ Si ves esos datos, el endpoint, el token y las herramientas están operativos.
 | Tienda | `dwc_get_store_info` | solo lectura | Datos básicos de la tienda: nombre, versión de PrestaShop/PHP, idioma y moneda por defecto e idiomas activos. |
 | Productos | `dwc_get_low_stock_products` | solo lectura | Productos con stock igual o por debajo de un umbral. |
 | Productos | `dwc_search_products` | solo lectura | Busca productos por nombre o referencia; precio, stock y si está activo. |
+| Productos | `dwc_filter_products` | solo lectura | Productos por texto, categoría, marca, activos/desactivados, rango de precio y stock; con orden y paginación. |
 | Productos | `dwc_get_product_stock` | solo lectura | Stock de un producto, desglosado por combinación (talla, color…). |
 | Productos | `dwc_get_product_details` | solo lectura | Ficha completa: categorías, marca, proveedor, precios con y sin IVA, EAN, imágenes, combinaciones, características y etiquetas. |
 | Productos | `dwc_get_low_stock_combinations` | solo lectura | Combinaciones de productos activos con stock igual o por debajo de un umbral. |
@@ -211,7 +212,9 @@ Si ves esos datos, el endpoint, el token y las herramientas están operativos.
 | Productos | `dwc_update_product` | **escritura** | Actualiza precio, precio de coste, regla de IVA, activo, nombre, referencia, EAN/UPC/ISBN/MPN, peso y medidas, visibilidad, disponible para pedido, mostrar precio, cantidad mínima, estado, comportamiento sin stock, URL amigable, textos de disponibilidad, `on_sale` y stock. Solo cambia los campos enviados; nombre, URL y textos de disponibilidad, en el idioma por defecto o en otro (`language`, código ISO). |
 | Productos | `dwc_update_combination_stock` | **escritura** | Cambia el stock de una combinación (talla, color…); el total del producto se recalcula. |
 | Productos | `dwc_bulk_update_prices` | **escritura** | Sube o baja precios de una categoría y/o marca en % o importe. Primero devuelve una vista previa; solo aplica con `confirm=true`. |
+| Productos | `dwc_bulk_set_products_active` | **escritura** | Activa o desactiva muchos productos (por IDs y/o categoría, marca, solo sin stock). Primero devuelve una vista previa; solo aplica con `confirm=true`. |
 | Productos | `dwc_create_product_discount` | **escritura** | Crea un descuento (porcentaje o importe), opcionalmente entre dos fechas. |
+| Productos | `dwc_update_product_discount` | **escritura** | Cambia un descuento existente: reducción, fechas y cantidad mínima (no los de reglas de precios del catálogo). |
 | Productos | `dwc_delete_product_discount` | **escritura** | Elimina un descuento (no los de reglas de precios del catálogo). |
 | Productos | `dwc_update_product_categories` | **escritura** | Añade o quita categorías de un producto y cambia su categoría principal. |
 | Productos | `dwc_set_product_brand` | **escritura** | Asigna o quita la marca de un producto. |

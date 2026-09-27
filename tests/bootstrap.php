@@ -322,6 +322,11 @@ if (!class_exists('SpecificPrice', false)) {
             return true;
         }
 
+        public function save(): bool
+        {
+            return true;
+        }
+
         public function delete(): bool
         {
             return true;
