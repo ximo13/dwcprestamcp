@@ -210,17 +210,45 @@ composer install --no-dev</code></pre>
                     <li><strong>Access token (Bearer)</strong> &mdash; el token secreto. <strong>No lo compartas.</strong></li>
                     <li><strong>Client configuration (example)</strong> &mdash; JSON listo para pegar en tu cliente MCP.</li>
                 </ol>
+                <p>Debajo hay dos apartados más:</p>
+                <ul>
+                    <li><strong>Conectar con OAuth</strong> &mdash; la lista de <strong>aplicaciones conectadas</strong> (Claude.ai, ChatGPT…) con la fecha de su última autorización y un botón <strong>Revocar</strong> para desconectar cada una.</li>
+                    <li><strong>Clientes sin cabeceras personalizadas</strong> &mdash; el botón <strong>Activar token en la URL</strong> (desactivado por defecto). Al activarlo aparece la URL con el token ya incluida.</li>
+                </ul>
                 <p>
                     El botón <strong>Regenerar token</strong> crea uno nuevo y el anterior
                     deja de funcionar de inmediato: úsalo si el token se ha filtrado o de forma
-                    periódica por higiene de seguridad.
+                    periódica por higiene de seguridad. Los clientes configurados con el token
+                    (cabecera o URL) tendrán que actualizarlo; las aplicaciones conectadas por
+                    OAuth <strong>siguen conectadas</strong> (para quitarlas usa <strong>Revocar</strong>).
                 </p>
             </div>
 
             <!-- 1.4 -->
             <div id="dwc-sec-config-client">
                 <h5>1.4 Conectar un cliente de IA</h5>
-                <p><strong>Remoto (HTTP) &mdash; Claude, ChatGPT, etc.</strong></p>
+                <p>Hay tres formas de conectar. Usa la que ofrezca tu cliente de IA:</p>
+                <table class="table table-bordered">
+                    <thead><tr><th>Forma</th><th>Para qué clientes</th></tr></thead>
+                    <tbody>
+                        <tr><td><strong>A. OAuth</strong> (recomendada)</td><td>Claude.ai, ChatGPT y cualquier cliente que añada conectores desde su web o app y ofrezca &laquo;OAuth&raquo;.</td></tr>
+                        <tr><td><strong>B. Token en la cabecera</strong></td><td>Clientes configurados con JSON: Claude Desktop, Claude Code, Cursor, MCP Inspector…</td></tr>
+                        <tr><td><strong>C. Token en la URL</strong></td><td>Plan B para clientes que no permiten ni OAuth ni cabeceras.</td></tr>
+                    </tbody>
+                </table>
+
+                <p><strong>A. Con OAuth &mdash; Claude.ai, ChatGPT…</strong></p>
+                <ol>
+                    <li>En el cliente, añade un conector o complemento nuevo con la URL <code>https://TU-TIENDA.tld/modules/dwcprestamcp/mcp.php</code>.</li>
+                    <li>En <strong>Autenticación</strong> elige <strong>OAuth</strong>. No rellenes client ID ni secreto: el cliente se registra solo.</li>
+                    <li>Se abre una página de tu tienda, &laquo;Conectar &hellip; con &hellip;&raquo;. Pega el <strong>Access token</strong> de la pestaña Configuración y pulsa <strong>Permitir acceso</strong>.</li>
+                    <li>Vuelves al cliente ya conectado. La conexión se renueva sola; si no se usa en 90 días habrá que autorizar de nuevo.</li>
+                </ol>
+                <div class="alert alert-info">
+                    Ejemplo en ChatGPT (&laquo;Nuevo complemento&raquo;): <strong>Nombre</strong> el de tu tienda, <strong>Conexión: URL del servidor</strong> con la URL de arriba y <strong>Autenticación: OAuth</strong>. Después marca &laquo;Lo entiendo y quiero continuar&raquo; y pulsa <strong>Crear</strong>.
+                </div>
+
+                <p><strong>B. Token en la cabecera &mdash; clientes con configuración JSON</strong></p>
                 <pre><code>{
     "mcpServers": {
         "prestashop-dwc": {
@@ -231,6 +259,18 @@ composer install --no-dev</code></pre>
         }
     }
 }</code></pre>
+                <p>El JSON exacto, con tu URL y tu token, está en la pestaña Configuración.</p>
+
+                <p><strong>C. Token en la URL &mdash; clientes sin OAuth ni cabeceras</strong></p>
+                <ol>
+                    <li>En la pestaña Configuración pulsa <strong>Activar token en la URL</strong>.</li>
+                    <li>Copia la <strong>URL del endpoint con token</strong> (<code>&hellip;/mcp.php?key=TU_TOKEN</code>).</li>
+                    <li>En el cliente, usa esa URL con autenticación <strong>Sin autenticación</strong>.</li>
+                </ol>
+                <div class="alert alert-warning">
+                    El token queda dentro de la URL y puede acabar en los registros del servidor. Mantén la opción desactivada si no la necesitas y regenera el token si la URL se expone.
+                </div>
+
                 <p><strong>Local (STDIO) &mdash; Claude Desktop en la misma máquina.</strong></p>
                 <pre><code>{
     "mcpServers": {
@@ -264,10 +304,13 @@ composer install --no-dev</code></pre>
                 <h5>1.6 Seguridad</h5>
                 <ul>
                     <li><strong>Token Bearer</strong> comparado con <code>hash_equals</code>. Sin token válido &rarr; <strong>401 Unauthorized</strong>.</li>
+                    <li><strong>OAuth 2.1:</strong> cada aplicación se autoriza con el token del módulo en una página de la tienda (no se usan contraseñas de empleados). Código de un solo uso con PKCE, tokens de acceso de 1 hora y de renovación de 90 días que cambian en cada uso, guardados solo como hash. Se pueden revocar desde la configuración.</li>
+                    <li><strong>Token en la URL:</strong> desactivado por defecto.</li>
                     <li><strong>HTTPS siempre en producción.</strong></li>
                     <li><strong>Anti DNS-rebinding:</strong> lista blanca de hosts (<code>localhost</code>, <code>127.0.0.1</code>, <code>[::1]</code>, <code>PS_SHOP_DOMAIN</code>, <code>PS_SHOP_DOMAIN_SSL</code>).</li>
                     <li><strong>CORS</strong> mediante middleware.</li>
-                    <li><strong>.htaccess propio:</strong> bloquea todos los <code>.php</code> del módulo salvo <code>mcp.php</code>, y lo exime del WAF (LiteSpeed/OVH).</li>
+                    <li><strong>.htaccess propio:</strong> bloquea todos los <code>.php</code> del módulo salvo <code>mcp.php</code> y <code>oauth.php</code>, y los exime del WAF (LiteSpeed/OVH).</li>
+                    <li><strong>.htaccess raíz:</strong> si la tienda está en la raíz del dominio, el módulo añade al principio unas reglas marcadas con <code>~~dwcprestamcp-oauth~~</code> para servir <code>/.well-known/</code> (descubrimiento OAuth). PrestaShop las conserva al regenerar el archivo y se quitan al desinstalar.</li>
                 </ul>
             </div>
 
@@ -280,6 +323,10 @@ composer install --no-dev</code></pre>
                         <tr><td>401 Unauthorized</td><td>Token mal copiado o regenerado</td><td>Copia de nuevo el token; revisa <code>Authorization: Bearer ...</code></td></tr>
                         <tr><td>500 "MCP dependencies are not installed"</td><td>Falta <code>vendor/autoload.php</code></td><td><code>composer install --no-dev</code> en el módulo</td></tr>
                         <tr><td>El WAF bloquea el endpoint</td><td>Regla ModSecurity del hosting</td><td>Usa el endpoint físico <code>.../mcp.php</code></td></tr>
+                        <tr><td>ChatGPT o Claude.ai no abren la página de autorización</td><td>No encuentran el descubrimiento OAuth (<code>/.well-known/</code>)</td><td>Comprueba que la actualización a 2.12.0 se ha ejecutado y que abre <code>https://TU-TIENDA.tld/modules/dwcprestamcp/.well-known/openid-configuration</code>. En Nginx, añade a mano las rutas <code>/.well-known/</code> hacia <code>modules/dwcprestamcp/oauth.php/&lt;documento&gt;</code></td></tr>
+                        <tr><td>&laquo;Aplicación desconocida&raquo; en la página de autorización</td><td>El conector se registró antes de reinstalar el módulo</td><td>Borra el conector en el cliente de IA y vuelve a añadirlo</td></tr>
+                        <tr><td>&laquo;La clave de acceso no es correcta&raquo;</td><td>Token mal copiado o regenerado</td><td>Copia el Access token actual de la pestaña Configuración</td></tr>
+                        <tr><td>Una app conectada deja de funcionar</td><td>Se revocó o lleva más de 90 días sin usarse</td><td>Vuelve a conectarla desde el cliente de IA</td></tr>
                         <tr><td>Host rechazado</td><td>Dominio no listado</td><td>Añádelo en <em>Parámetros de la tienda &rarr; Tráfico y SEO</em></td></tr>
                     </tbody>
                 </table>

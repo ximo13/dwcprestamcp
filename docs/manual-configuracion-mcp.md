@@ -89,12 +89,20 @@ Configurar*). Verás tres campos, todos de solo lectura y pensados para copiar:
    }
    ```
 
+Debajo hay dos apartados más:
+
+- **Conectar con OAuth** — la lista de **aplicaciones conectadas** (Claude.ai,
+  ChatGPT…) con su última autorización y un botón **Revocar** para cada una.
+- **Clientes sin cabeceras personalizadas** — el botón **Activar token en la
+  URL** (desactivado por defecto); al activarlo aparece la URL con el token.
+
 ### Regenerar el token
 
 En la misma página, el botón **Regenerar token** crea uno nuevo. **El token
 anterior deja de funcionar de inmediato**, así que después tendrás que
-actualizar la configuración en todos los clientes conectados. Úsalo si el token
-se ha filtrado o de forma periódica por higiene de seguridad.
+actualizarlo en los clientes que lo usan (cabecera o URL). Las aplicaciones
+conectadas por **OAuth siguen conectadas**; para quitarlas usa **Revocar**.
+Úsalo si el token se ha filtrado o de forma periódica por higiene de seguridad.
 
 ---
 
@@ -194,6 +202,12 @@ Si ves esos datos, el endpoint, el token y las herramientas están operativos.
 - **Token Bearer.** Toda petición debe llevar `Authorization: Bearer <token>`.
   El módulo compara con `hash_equals()` (comparación en tiempo constante). Sin
   token válido responde **401 Unauthorized**.
+- **OAuth 2.1.** Cada aplicación se autoriza pegando el token del módulo en
+  una página de la tienda (no se usan contraseñas de empleados). Código de un
+  solo uso con PKCE S256, tokens de acceso de 1 hora y de renovación de 90 días
+  que rotan en cada uso, guardados solo como hash SHA-256. Revocables desde la
+  configuración.
+- **Token en la URL** (`?key=`): desactivado por defecto.
 - **HTTPS siempre en producción.** El token viaja en claro dentro de la
   cabecera.
 - **Protección anti DNS-rebinding.** El endpoint solo acepta peticiones cuyo
@@ -203,10 +217,14 @@ Si ves esos datos, el endpoint, el token y las herramientas están operativos.
   dominio no configurado en PrestaShop, la petición se rechaza.
 - **CORS** activo mediante middleware.
 - **`.htaccess` propio del módulo.** Bloquea por defecto todos los `.php` de la
-  carpeta y **solo** deja accesible `mcp.php`. Además exime a `mcp.php` de las
+  carpeta y **solo** deja accesibles `mcp.php` y `oauth.php`. Además los exime de las
   reglas de ModSecurity/WAF que en algunos hostings (LiteSpeed/OVH) bloquean los
-  POST sin cookie ni referer. Como solo `mcp.php` es accesible, la seguridad
-  global de la tienda no se ve afectada, y el endpoint sigue exigiendo token.
+  POST sin cookie ni referer. Como solo esos dos archivos son accesibles, la
+  seguridad global de la tienda no se ve afectada, y el endpoint sigue exigiendo token.
+- **`.htaccess` raíz.** Si la tienda está en la raíz del dominio, el módulo
+  añade al principio unas reglas marcadas con `~~dwcprestamcp-oauth~~` que
+  sirven `/.well-known/` (descubrimiento OAuth). PrestaShop las conserva al
+  regenerar el archivo y se quitan al desinstalar el módulo.
 
 ---
 
@@ -217,6 +235,10 @@ Si ves esos datos, el endpoint, el token y las herramientas están operativos.
 | **401 Unauthorized** | Token ausente, mal copiado o regenerado | Copia de nuevo el token desde la página de configuración; revisa la cabecera `Authorization: Bearer ...` |
 | **Error 500 "MCP dependencies are not installed"** | Falta `vendor/autoload.php` | Ejecuta `composer install --no-dev` dentro de `modules/dwcprestamcp`, o instala el ZIP con `vendor/` incluido |
 | **El endpoint no responde / lo bloquea el WAF** | Regla ModSecurity/WAF del hosting | Usa el endpoint físico `.../mcp.php` (no la URL amigable): trae el `.htaccess` que lo exime del WAF |
+| **ChatGPT/Claude.ai no abren la página de autorización** | No encuentran el descubrimiento OAuth | Comprueba que se ejecutó la actualización a 2.12.0 y que abre `https://TU-TIENDA.tld/modules/dwcprestamcp/.well-known/openid-configuration`. En Nginx, añade las rutas `/.well-known/` hacia `modules/dwcprestamcp/oauth.php/<documento>` |
+| **«Aplicación desconocida»** en la página de autorización | El conector se registró antes de reinstalar el módulo | Borra el conector en el cliente de IA y vuelve a añadirlo |
+| **«La clave de acceso no es correcta»** | Token mal copiado o regenerado | Copia el token actual de la página de configuración |
+| **Una app OAuth deja de funcionar** | Revocada o más de 90 días sin uso | Vuelve a conectarla desde el cliente de IA |
 | **Host rechazado** | Accedes por un dominio no listado | Añade el dominio en *Parámetros de la tienda → Tráfico y SEO* (o accede por el dominio principal de la tienda) |
 | **Host duplicado (`shop.tld, shop.tld`)** | Proxy/SAPI que duplica la cabecera `Host` | El handler ya la normaliza automáticamente; si persiste, revisa el proxy inverso |
 
