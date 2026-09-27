@@ -24,18 +24,19 @@
 
             <div class="form-group">
                 <label>{l s='MCP endpoint URL' d='Modules.Dwcprestamcp.Admin'}</label>
-                <input type="text" class="form-control" readonly onclick="this.select()" value="{$dwc_endpoint|escape:'html':'UTF-8'}">
+                <div class="input-group"><input type="text" class="form-control" readonly onclick="this.select()" value="{$dwc_endpoint|escape:'html':'UTF-8'}"><span class="input-group-btn"><button type="button" class="btn btn-default dwc-copy"><i class="icon icon-copy"></i> {l s='Copy' d='Modules.Dwcprestamcp.Admin'}</button></span></div>
             </div>
 
             <div class="form-group">
                 <label>{l s='Access token (Bearer)' d='Modules.Dwcprestamcp.Admin'}</label>
-                <input type="text" class="form-control" readonly onclick="this.select()" value="{$dwc_token|escape:'html':'UTF-8'}">
+                <div class="input-group"><input type="text" class="form-control" readonly onclick="this.select()" value="{$dwc_token|escape:'html':'UTF-8'}"><span class="input-group-btn"><button type="button" class="btn btn-default dwc-copy"><i class="icon icon-copy"></i> {l s='Copy' d='Modules.Dwcprestamcp.Admin'}</button></span></div>
                 <p class="help-block">{l s='Keep this secret. Anyone with this token can call your store tools.' d='Modules.Dwcprestamcp.Admin'}</p>
             </div>
 
             <div class="form-group">
                 <label>{l s='Client configuration (example)' d='Modules.Dwcprestamcp.Admin'}</label>
                 <textarea class="form-control" rows="9" readonly onclick="this.select()">{$dwc_client_snippet|escape:'html':'UTF-8'}</textarea>
+                <button type="button" class="btn btn-default dwc-copy" style="margin-top: 6px;"><i class="icon icon-copy"></i> {l s='Copy' d='Modules.Dwcprestamcp.Admin'}</button>
             </div>
 
             <hr>
@@ -83,7 +84,7 @@
             {if $dwc_url_token_enabled}
                 <div class="form-group">
                     <label>{l s='MCP endpoint URL with token (for ChatGPT)' d='Modules.Dwcprestamcp.Admin'}</label>
-                    <input type="text" class="form-control" readonly onclick="this.select()" value="{$dwc_endpoint_with_key|escape:'html':'UTF-8'}">
+                    <div class="input-group"><input type="text" class="form-control" readonly onclick="this.select()" value="{$dwc_endpoint_with_key|escape:'html':'UTF-8'}"><span class="input-group-btn"><button type="button" class="btn btn-default dwc-copy"><i class="icon icon-copy"></i> {l s='Copy' d='Modules.Dwcprestamcp.Admin'}</button></span></div>
                 </div>
             {/if}
             <hr>
@@ -100,3 +101,40 @@
         </div>
     </div>
 </div>
+
+<script>
+document.addEventListener('click', function (ev) {
+    var btn = ev.target.closest ? ev.target.closest('.dwc-copy') : null;
+    if (!btn) {
+        return;
+    }
+    var group = btn.closest('.form-group');
+    var field = group ? group.querySelector('input, textarea') : null;
+    if (!field) {
+        return;
+    }
+    var label = btn.innerHTML;
+    var done = function () {
+        btn.innerHTML = '<i class="icon icon-check"></i> {l s='Copied' d='Modules.Dwcprestamcp.Admin' js=1}';
+        btn.classList.add('btn-success');
+        setTimeout(function () {
+            btn.innerHTML = label;
+            btn.classList.remove('btn-success');
+        }, 2000);
+    };
+    var fallback = function () {
+        field.focus();
+        field.select();
+        try {
+            if (document.execCommand('copy')) {
+                done();
+            }
+        } catch (e) {}
+    };
+    if (navigator.clipboard && window.isSecureContext) {
+        navigator.clipboard.writeText(field.value).then(done, fallback);
+    } else {
+        fallback();
+    }
+});
+</script>

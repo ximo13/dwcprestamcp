@@ -204,7 +204,7 @@ composer install --no-dev</code></pre>
             <!-- 1.3 -->
             <div id="dwc-sec-config-page">
                 <h5>1.3 Página de configuración</h5>
-                <p>En la pestaña <strong>Configuración</strong> tienes tres campos de solo lectura, listos para copiar:</p>
+                <p>En la pestaña <strong>Configuración</strong> tienes tres campos de solo lectura. Cada uno tiene un botón <strong>Copiar</strong> que lo copia entero al portapapeles, así no se queda nada fuera:</p>
                 <ol>
                     <li><strong>MCP endpoint URL</strong> &mdash; la URL que debes dar al cliente de IA: <code>https://TU-TIENDA.tld/modules/dwcprestamcp/mcp.php</code></li>
                     <li><strong>Access token (Bearer)</strong> &mdash; el token secreto. <strong>No lo compartas.</strong></li>

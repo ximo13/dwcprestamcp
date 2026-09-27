@@ -59,7 +59,8 @@ Al instalarse, el módulo **genera automáticamente un token de acceso** aleator
 ## 3. Página de configuración
 
 Abre la configuración del módulo (*Gestor de módulos → DWC PrestaShop MCP →
-Configurar*). Verás tres campos, todos de solo lectura y pensados para copiar:
+Configurar*). Verás tres campos de solo lectura, cada uno con un botón
+**Copiar** que lo copia entero al portapapeles:
 
 1. **MCP endpoint URL** — la URL que debes dar al cliente de IA:
 
