@@ -38,6 +38,27 @@
                 <textarea class="form-control" rows="9" readonly onclick="this.select()">{$dwc_client_snippet|escape:'html':'UTF-8'}</textarea>
             </div>
 
+            <hr>
+            <h4>{l s='Clients without custom headers (ChatGPT)' d='Modules.Dwcprestamcp.Admin'}</h4>
+            <p>{l s='Some clients, like ChatGPT, cannot send the Authorization header. Enable this to also accept the token in the URL, then use the URL below with "No authentication".' d='Modules.Dwcprestamcp.Admin'}</p>
+            <div class="alert alert-warning">{l s='The token will be part of the URL and may end up in server logs. Keep it disabled if you do not need it, and regenerate the token if the URL is ever exposed.' d='Modules.Dwcprestamcp.Admin'}</div>
+            <form method="post" action="{$dwc_regenerate_action|escape:'html':'UTF-8'}" class="form-inline" style="margin-bottom: 15px;">
+                <input type="hidden" name="dwc_url_token" value="{if $dwc_url_token_enabled}0{else}1{/if}">
+                <button type="submit" name="submitDwcUrlToken" class="btn {if $dwc_url_token_enabled}btn-default{else}btn-primary{/if}">
+                    {if $dwc_url_token_enabled}{l s='Disable token in URL' d='Modules.Dwcprestamcp.Admin'}{else}{l s='Enable token in URL' d='Modules.Dwcprestamcp.Admin'}{/if}
+                </button>
+                <span class="label {if $dwc_url_token_enabled}label-success{else}label-default{/if}" style="margin-left: 10px;">
+                    {if $dwc_url_token_enabled}{l s='Enabled' d='Modules.Dwcprestamcp.Admin'}{else}{l s='Disabled' d='Modules.Dwcprestamcp.Admin'}{/if}
+                </span>
+            </form>
+            {if $dwc_url_token_enabled}
+                <div class="form-group">
+                    <label>{l s='MCP endpoint URL with token (for ChatGPT)' d='Modules.Dwcprestamcp.Admin'}</label>
+                    <input type="text" class="form-control" readonly onclick="this.select()" value="{$dwc_endpoint_with_key|escape:'html':'UTF-8'}">
+                </div>
+            {/if}
+            <hr>
+
             <form method="post" action="{$dwc_regenerate_action|escape:'html':'UTF-8'}" onsubmit="return confirm('{l s='Regenerate the token? The old token will stop working immediately.' d='Modules.Dwcprestamcp.Admin' js=1}');">
                 <button type="submit" name="submitDwcRegenerateToken" class="btn btn-warning">
                     <i class="icon icon-refresh"></i> {l s='Regenerate token' d='Modules.Dwcprestamcp.Admin'}

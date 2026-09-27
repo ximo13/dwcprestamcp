@@ -109,6 +109,21 @@ cada petición la cabecera:
 Authorization: Bearer TU_TOKEN
 ```
 
+### 4.1.1. ChatGPT (sin cabeceras personalizadas)
+
+ChatGPT solo ofrece «OAuth» o «Sin autenticación» y no puede enviar la cabecera
+`Authorization`. Para conectarlo:
+
+1. En la página de configuración del módulo pulsa **Activar token en la URL**
+   (desactivado por defecto).
+2. Copia la **URL del endpoint con token** que aparece
+   (`https://tu-tienda/modules/dwcprestamcp/mcp.php?key=TU_TOKEN`).
+3. En ChatGPT, crea el complemento con esa URL y autenticación
+   **Sin autenticación**.
+
+El token queda en la URL y puede aparecer en los logs del servidor: mantén la
+opción desactivada si no la necesitas y regenera el token si la URL se expone.
+
 ### 4.2. Local (STDIO) — Claude Desktop en la misma máquina
 
 Si el cliente corre en el **mismo servidor** que la tienda, puedes lanzar el

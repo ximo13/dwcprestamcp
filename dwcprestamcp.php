@@ -26,11 +26,13 @@ class Dwcprestamcp extends Module
     /** @var string Configuration key holding the Bearer token. */
     public const TOKEN_KEY = 'DWCPRESTAMCP_TOKEN';
 
+    public const URL_TOKEN_KEY = 'DWCPRESTAMCP_URL_TOKEN';
+
     public function __construct()
     {
         $this->name = 'dwcprestamcp';
         $this->tab = 'administration';
-        $this->version = '2.10.0';
+        $this->version = '2.11.0';
         $this->author = 'DWC';
         $this->need_instance = 0;
         $this->ps_versions_compliancy = ['min' => '8.2.0', 'max' => _PS_VERSION_];
@@ -60,6 +62,7 @@ class Dwcprestamcp extends Module
     public function uninstall(): bool
     {
         Configuration::deleteByName(self::TOKEN_KEY);
+        Configuration::deleteByName(self::URL_TOKEN_KEY);
 
         return parent::uninstall();
     }
@@ -111,6 +114,11 @@ class Dwcprestamcp extends Module
             }
         }
 
+        if (Tools::isSubmit('submitDwcUrlToken')) {
+            Configuration::updateValue(self::URL_TOKEN_KEY, (int) Tools::getValue('dwc_url_token'));
+            $output .= $this->displayConfirmation($this->trans('Settings updated.', [], 'Admin.Notifications.Success'));
+        }
+
         if (!is_file(__DIR__ . '/vendor/autoload.php')) {
             $output .= $this->displayWarning($this->trans(
                 'MCP dependencies are missing. Run "composer install" inside modules/dwcprestamcp before using the endpoint.',
@@ -135,6 +143,8 @@ class Dwcprestamcp extends Module
             'dwc_endpoint' => $endpoint,
             'dwc_token' => $token,
             'dwc_client_snippet' => $clientSnippet,
+            'dwc_url_token_enabled' => (bool) Configuration::get(self::URL_TOKEN_KEY),
+            'dwc_endpoint_with_key' => $endpoint . '?key=' . rawurlencode($token),
             'dwc_regenerate_action' => AdminController::$currentIndex . '&configure=' . $this->name . '&token=' . Tools::getAdminTokenLite('AdminModules'),
         ]);
 

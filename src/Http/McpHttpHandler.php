@@ -25,6 +25,9 @@ class McpHttpHandler
 {
     public const TOKEN_KEY = 'DWCPRESTAMCP_TOKEN';
 
+    /** When enabled, the token is also accepted as the "key" query parameter (for clients that cannot send headers, e.g. ChatGPT). */
+    public const URL_TOKEN_KEY = 'DWCPRESTAMCP_URL_TOKEN';
+
     /**
      * Handle the current HTTP request as an MCP call and emit the response.
      * Terminates the request (exit).
@@ -72,6 +75,9 @@ class McpHttpHandler
         }
 
         $provided = self::extractBearerToken();
+        if ($provided === '' && \Configuration::get(self::URL_TOKEN_KEY) && isset($_GET['key']) && is_string($_GET['key'])) {
+            $provided = trim($_GET['key']);
+        }
         if ($provided === '') {
             return false;
         }
