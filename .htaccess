@@ -26,12 +26,9 @@
     </IfModule>
 </FilesMatch>
 
-# OAuth discovery documents requested relative to the issuer
-# (https://shop/modules/dwcprestamcp/.well-known/...).
-<IfModule mod_rewrite.c>
-    RewriteEngine On
-    RewriteRule ^\.well-known/(oauth-authorization-server|openid-configuration|oauth-protected-resource)(/.*)?$ oauth.php/$1 [L]
-</IfModule>
+# No rewrite rules here: some hosts do not allow them in module folders and
+# answer every request in the folder with a 500. The OAuth discovery URLs are
+# mapped from the shop's root .htaccess instead (see Dwcprestamcp::updateRootHtaccess).
 
 # Exempt this endpoint from ModSecurity/WAF rules that block cookieless or
 # referer-less POST requests (common on LiteSpeed/OVH shared hosting). Only

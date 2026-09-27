@@ -38,7 +38,7 @@ class Dwcprestamcp extends Module
     {
         $this->name = 'dwcprestamcp';
         $this->tab = 'administration';
-        $this->version = '2.12.0';
+        $this->version = '2.12.1';
         $this->author = 'DWC';
         $this->need_instance = 0;
         $this->ps_versions_compliancy = ['min' => '8.2.0', 'max' => _PS_VERSION_];
@@ -96,11 +96,12 @@ class Dwcprestamcp extends Module
     }
 
     /**
-     * Add (or remove) the rules that serve the OAuth discovery documents at the
-     * domain root (/.well-known/...), where most clients look first. They sit
-     * outside PrestaShop's "~~start~~/~~end~~" block, so regenerating the
-     * .htaccess keeps them. Only possible when the shop lives at the domain
-     * root; otherwise the documents stay reachable under the module URL.
+     * Add (or remove) the rules that serve the OAuth discovery documents
+     * under the module (modules/dwcprestamcp/.well-known/...) and, when the
+     * shop lives at the domain root, at /.well-known/..., where most clients
+     * look first. They sit outside PrestaShop's "~~start~~/~~end~~" block, so
+     * regenerating the .htaccess keeps them. They live here and not in the
+     * module's own .htaccess because some hosts reject rewrite rules there.
      */
     public static function updateRootHtaccess(bool $add): bool
     {
@@ -110,12 +111,14 @@ class Dwcprestamcp extends Module
         }
         $content = (string) file_get_contents($file);
         $content = (string) preg_replace('/' . preg_quote(self::HTACCESS_START, '/') . '.*?' . preg_quote(self::HTACCESS_END, '/') . '\R*/s', '', $content);
-        if ($add && __PS_BASE_URI__ === '/') {
+        if ($add) {
+            $atDomainRoot = __PS_BASE_URI__ === '/';
             $content = self::HTACCESS_START . "\n"
                 . "<IfModule mod_rewrite.c>\n"
                 . "RewriteEngine on\n"
-                . "RewriteRule ^\\.well-known/(oauth-authorization-server|openid-configuration)(/modules/dwcprestamcp)?/?$ modules/dwcprestamcp/oauth.php/$1 [L]\n"
-                . "RewriteRule ^\\.well-known/oauth-protected-resource(/modules/dwcprestamcp(/mcp\\.php)?)?/?$ modules/dwcprestamcp/oauth.php/oauth-protected-resource [L]\n"
+                . "RewriteRule ^modules/dwcprestamcp/\\.well-known/(oauth-authorization-server|openid-configuration|oauth-protected-resource)(/.*)?$ modules/dwcprestamcp/oauth.php/$1 [L]\n"
+                . ($atDomainRoot ? "RewriteRule ^\\.well-known/(oauth-authorization-server|openid-configuration)(/modules/dwcprestamcp)?/?$ modules/dwcprestamcp/oauth.php/$1 [L]\n"
+                    . "RewriteRule ^\\.well-known/oauth-protected-resource(/modules/dwcprestamcp(/mcp\\.php)?)?/?$ modules/dwcprestamcp/oauth.php/oauth-protected-resource [L]\n" : '')
                 . "</IfModule>\n"
                 . self::HTACCESS_END . "\n\n" . $content;
         }
