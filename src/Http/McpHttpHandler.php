@@ -13,6 +13,8 @@
 
 namespace DWC\PrestaMcp\Http;
 
+use DWC\PrestaMcp\OAuth\OAuthServer;
+use DWC\PrestaMcp\OAuth\OAuthStore;
 use DWC\PrestaMcp\Server\McpServerFactory;
 use Mcp\Server\Transport\Http\Middleware\CorsMiddleware;
 use Mcp\Server\Transport\Http\Middleware\DnsRebindingProtectionMiddleware;
@@ -35,7 +37,7 @@ class McpHttpHandler
     public static function handle(string $moduleDir, string $version): void
     {
         if (!self::isAuthorized()) {
-            header('WWW-Authenticate: Bearer');
+            header('WWW-Authenticate: Bearer resource_metadata="' . OAuthServer::resourceMetadataUrl() . '", scope="' . OAuthServer::SCOPE . '"');
             self::sendJsonError(401, 'Unauthorized: missing or invalid MCP token.');
         }
 
@@ -75,6 +77,9 @@ class McpHttpHandler
         }
 
         $provided = self::extractBearerToken();
+        if ($provided !== '' && OAuthStore::isValidAccessToken($provided)) {
+            return true;
+        }
         if ($provided === '' && \Configuration::get(self::URL_TOKEN_KEY) && isset($_GET['key']) && is_string($_GET['key'])) {
             $provided = trim($_GET['key']);
         }

@@ -15,8 +15,8 @@
 </FilesMatch>
 
 # ...except the MCP HTTP endpoint, which is protected by the module's own
-# Bearer-token authentication.
-<Files "mcp.php">
+# Bearer-token authentication, and the OAuth endpoints that issue those tokens.
+<FilesMatch "^(mcp|oauth)\.php$">
     <IfModule mod_authz_core.c>
         Require all granted
     </IfModule>
@@ -24,11 +24,18 @@
         Order allow,deny
         Allow from all
     </IfModule>
-</Files>
+</FilesMatch>
+
+# OAuth discovery documents requested relative to the issuer
+# (https://shop/modules/dwcprestamcp/.well-known/...).
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+    RewriteRule ^\.well-known/(oauth-authorization-server|openid-configuration|oauth-protected-resource)(/.*)?$ oauth.php/$1 [L]
+</IfModule>
 
 # Exempt this endpoint from ModSecurity/WAF rules that block cookieless or
 # referer-less POST requests (common on LiteSpeed/OVH shared hosting). Only
-# mcp.php is reachable in this directory, so the store's overall security is
+# mcp.php and oauth.php are reachable in this directory, so the store's overall security is
 # unaffected — and the endpoint still requires a valid Bearer token.
 <IfModule mod_security2.c>
     SecRuleEngine Off

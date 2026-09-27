@@ -39,8 +39,37 @@
             </div>
 
             <hr>
+            <h4>{l s='Connect with OAuth (Claude.ai, ChatGPT…)' d='Modules.Dwcprestamcp.Admin'}</h4>
+            <p>{l s='In your AI client, add a connector with the endpoint URL above and choose OAuth authentication. A page of your store will open: paste the access token there to allow the connection.' d='Modules.Dwcprestamcp.Admin'}</p>
+            {if $dwc_oauth_clients}
+                <table class="table">
+                    <thead><tr>
+                        <th>{l s='Connected application' d='Modules.Dwcprestamcp.Admin'}</th>
+                        <th>{l s='Last authorization' d='Modules.Dwcprestamcp.Admin'}</th>
+                        <th></th>
+                    </tr></thead>
+                    <tbody>
+                    {foreach $dwc_oauth_clients as $client}
+                        <tr>
+                            <td>{$client.client_name|escape:'html':'UTF-8'}</td>
+                            <td>{$client.last_token|escape:'html':'UTF-8'}</td>
+                            <td class="text-right">
+                                <form method="post" action="{$dwc_regenerate_action|escape:'html':'UTF-8'}" onsubmit="return confirm('{l s='Revoke access for this application?' d='Modules.Dwcprestamcp.Admin' js=1}');">
+                                    <input type="hidden" name="dwc_client_id" value="{$client.client_id|escape:'html':'UTF-8'}">
+                                    <button type="submit" name="submitDwcRevokeOAuth" class="btn btn-default btn-sm"><i class="icon icon-ban"></i> {l s='Revoke' d='Modules.Dwcprestamcp.Admin'}</button>
+                                </form>
+                            </td>
+                        </tr>
+                    {/foreach}
+                    </tbody>
+                </table>
+            {else}
+                <p class="help-block">{l s='No application is connected with OAuth.' d='Modules.Dwcprestamcp.Admin'}</p>
+            {/if}
+
+            <hr>
             <h4>{l s='Clients without custom headers (ChatGPT)' d='Modules.Dwcprestamcp.Admin'}</h4>
-            <p>{l s='Some clients, like ChatGPT, cannot send the Authorization header. Enable this to also accept the token in the URL, then use the URL below with "No authentication".' d='Modules.Dwcprestamcp.Admin'}</p>
+            <p>{l s='Alternative to OAuth for clients that cannot send the Authorization header. Enable this to also accept the token in the URL, then use the URL below with "No authentication".' d='Modules.Dwcprestamcp.Admin'}</p>
             <div class="alert alert-warning">{l s='The token will be part of the URL and may end up in server logs. Keep it disabled if you do not need it, and regenerate the token if the URL is ever exposed.' d='Modules.Dwcprestamcp.Admin'}</div>
             <form method="post" action="{$dwc_regenerate_action|escape:'html':'UTF-8'}" class="form-inline" style="margin-bottom: 15px;">
                 <input type="hidden" name="dwc_url_token" value="{if $dwc_url_token_enabled}0{else}1{/if}">

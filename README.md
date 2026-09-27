@@ -58,6 +58,25 @@ The config page shows a ready-to-paste snippet, e.g.:
 
 The exact endpoint URL is shown on the module's configuration page.
 
+### Remote with OAuth — Claude.ai, ChatGPT and other connector UIs
+
+Clients that only offer OAuth (or "no authentication") can connect with the
+module's built-in OAuth 2.1 server: add a connector with the endpoint URL and
+choose **OAuth**. The client discovers the server from the `401` response
+(`WWW-Authenticate: Bearer resource_metadata=…`), registers itself (dynamic
+client registration) and opens a consent page on your store, where you paste
+the module's access token to approve it. Authorization code + PKCE S256,
+1-hour access tokens and rotating 90-day refresh tokens; connected apps can be
+revoked from the config page.
+
+Discovery documents are served under the module
+(`/modules/dwcprestamcp/.well-known/…`) and, when the shop is installed at the
+domain root on Apache, also at `/.well-known/…` through a few rules the module
+adds above PrestaShop's block in the root `.htaccess`.
+
+As a fallback for clients that cannot send headers, the config page can also
+enable the token as a URL parameter (`mcp.php?key=…`, disabled by default).
+
 ### Local (STDIO) — Claude Desktop on the same machine
 
 ```json
@@ -144,7 +163,9 @@ The same handler is also reachable via the friendly URL
 recommended endpoint: it ships its own `.htaccess` that grants access to just
 that file and exempts it from ModSecurity/WAF rules which, on some hosts
 (LiteSpeed/OVH), block API POSTs lacking a Referer/Cookie. The endpoint stays
-protected by the Bearer token.
+protected by the Bearer token (the static token or an OAuth access token).
+OAuth endpoints live in `oauth.php` (`oauth.php/authorize`, `/token`,
+`/register`…), handled by `DWC\PrestaMcp\OAuth\OAuthServer`.
 
 ## Develop your own tools
 

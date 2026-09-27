@@ -21,6 +21,8 @@ if (is_file($dwcAutoload)) {
     require_once $dwcAutoload;
 }
 
+use DWC\PrestaMcp\OAuth\OAuthStore;
+
 class Dwcprestamcp extends Module
 {
     /** @var string Configuration key holding the Bearer token. */
@@ -28,11 +30,15 @@ class Dwcprestamcp extends Module
 
     public const URL_TOKEN_KEY = 'DWCPRESTAMCP_URL_TOKEN';
 
+    private const HTACCESS_START = '# ~~dwcprestamcp-oauth~~ start';
+
+    private const HTACCESS_END = '# ~~dwcprestamcp-oauth~~ end';
+
     public function __construct()
     {
         $this->name = 'dwcprestamcp';
         $this->tab = 'administration';
-        $this->version = '2.11.0';
+        $this->version = '2.12.0';
         $this->author = 'DWC';
         $this->need_instance = 0;
         $this->ps_versions_compliancy = ['min' => '8.2.0', 'max' => _PS_VERSION_];
@@ -55,14 +61,22 @@ class Dwcprestamcp extends Module
 
     public function install(): bool
     {
-        return parent::install()
-            && $this->regenerateToken();
+        $ok = parent::install()
+            && $this->regenerateToken()
+            && OAuthStore::install();
+        if ($ok) {
+            self::updateRootHtaccess(true);
+        }
+
+        return $ok;
     }
 
     public function uninstall(): bool
     {
         Configuration::deleteByName(self::TOKEN_KEY);
         Configuration::deleteByName(self::URL_TOKEN_KEY);
+        OAuthStore::uninstall();
+        self::updateRootHtaccess(false);
 
         return parent::uninstall();
     }
@@ -79,6 +93,34 @@ class Dwcprestamcp extends Module
         }
 
         return (bool) Configuration::updateValue(self::TOKEN_KEY, $token);
+    }
+
+    /**
+     * Add (or remove) the rules that serve the OAuth discovery documents at the
+     * domain root (/.well-known/...), where most clients look first. They sit
+     * outside PrestaShop's "~~start~~/~~end~~" block, so regenerating the
+     * .htaccess keeps them. Only possible when the shop lives at the domain
+     * root; otherwise the documents stay reachable under the module URL.
+     */
+    public static function updateRootHtaccess(bool $add): bool
+    {
+        $file = _PS_ROOT_DIR_ . '/.htaccess';
+        if (!is_file($file) || !is_writable($file)) {
+            return false;
+        }
+        $content = (string) file_get_contents($file);
+        $content = (string) preg_replace('/' . preg_quote(self::HTACCESS_START, '/') . '.*?' . preg_quote(self::HTACCESS_END, '/') . '\R*/s', '', $content);
+        if ($add && __PS_BASE_URI__ === '/') {
+            $content = self::HTACCESS_START . "\n"
+                . "<IfModule mod_rewrite.c>\n"
+                . "RewriteEngine on\n"
+                . "RewriteRule ^\\.well-known/(oauth-authorization-server|openid-configuration)(/modules/dwcprestamcp)?/?$ modules/dwcprestamcp/oauth.php/$1 [L]\n"
+                . "RewriteRule ^\\.well-known/oauth-protected-resource(/modules/dwcprestamcp(/mcp\\.php)?)?/?$ modules/dwcprestamcp/oauth.php/oauth-protected-resource [L]\n"
+                . "</IfModule>\n"
+                . self::HTACCESS_END . "\n\n" . $content;
+        }
+
+        return file_put_contents($file, $content) !== false;
     }
 
     /**
@@ -114,6 +156,12 @@ class Dwcprestamcp extends Module
             }
         }
 
+        if (Tools::isSubmit('submitDwcRevokeOAuth')) {
+            $clientId = (string) Tools::getValue('dwc_client_id');
+            OAuthStore::revoke($clientId === '' ? null : $clientId);
+            $output .= $this->displayConfirmation($this->trans('Access revoked.', [], 'Modules.Dwcprestamcp.Admin'));
+        }
+
         if (Tools::isSubmit('submitDwcUrlToken')) {
             Configuration::updateValue(self::URL_TOKEN_KEY, (int) Tools::getValue('dwc_url_token'));
             $output .= $this->displayConfirmation($this->trans('Settings updated.', [], 'Admin.Notifications.Success'));
@@ -143,6 +191,7 @@ class Dwcprestamcp extends Module
             'dwc_endpoint' => $endpoint,
             'dwc_token' => $token,
             'dwc_client_snippet' => $clientSnippet,
+            'dwc_oauth_clients' => is_file(__DIR__ . '/vendor/autoload.php') ? OAuthStore::connectedClients() : [],
             'dwc_url_token_enabled' => (bool) Configuration::get(self::URL_TOKEN_KEY),
             'dwc_endpoint_with_key' => $endpoint . '?key=' . rawurlencode($token),
             'dwc_regenerate_action' => AdminController::$currentIndex . '&configure=' . $this->name . '&token=' . Tools::getAdminTokenLite('AdminModules'),

@@ -12,6 +12,10 @@ if (!defined('_PS_VERSION_')) {
     define('_PS_VERSION_', '9.0.0');
 }
 
+if (!defined('__PS_BASE_URI__')) {
+    define('__PS_BASE_URI__', '/');
+}
+
 if (!defined('_DB_PREFIX_')) {
     define('_DB_PREFIX_', 'ps_');
 }
@@ -38,6 +42,11 @@ if (!class_exists('Tools', false)) {
         public static function str2url(string $str): string
         {
             return $str;
+        }
+
+        public static function getShopDomainSsl(bool $http = false, bool $entities = false): string
+        {
+            return '';
         }
     }
 }
@@ -410,6 +419,11 @@ if (!class_exists('Shop', false)) {
     class Shop
     {
         public int $id = 0;
+
+        public function getBaseURL(bool $autoSecureMode = false, bool $addBaseUri = true): string
+        {
+            return '';
+        }
     }
 }
 

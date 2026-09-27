@@ -109,10 +109,32 @@ cada petición la cabecera:
 Authorization: Bearer TU_TOKEN
 ```
 
-### 4.1.1. ChatGPT (sin cabeceras personalizadas)
+### 4.1.1. Con OAuth — Claude.ai, ChatGPT y otros (recomendado)
 
-ChatGPT solo ofrece «OAuth» o «Sin autenticación» y no puede enviar la cabecera
-`Authorization`. Para conectarlo:
+Los clientes que añaden conectores desde su web o app (Claude.ai, ChatGPT…)
+suelen pedir **OAuth**. El módulo incluye su propio servidor OAuth:
+
+1. En el cliente, añade un conector o complemento con la **URL del endpoint**
+   (`https://tu-tienda/modules/dwcprestamcp/mcp.php`) y elige autenticación
+   **OAuth**. No hace falta rellenar client ID ni secreto: el cliente se
+   registra solo.
+2. Se abre una página de tu tienda, «Conectar … con …». Pega ahí el
+   **token de acceso** de la página de configuración del módulo y pulsa
+   **Permitir acceso**.
+3. Listo: el cliente recibe un token propio que caduca y se renueva solo.
+
+En la página de configuración verás las **aplicaciones conectadas** y podrás
+**revocar** cualquiera. Regenerar el token del módulo no desconecta las apps
+OAuth; para eso usa «Revocar».
+
+Si la tienda está instalada en la raíz del dominio con Apache, el módulo añade
+unas reglas al `.htaccess` raíz (fuera del bloque de PrestaShop) para servir
+los documentos de descubrimiento en `/.well-known/`. En Nginx habría que añadir
+esas rutas a mano apuntando a `modules/dwcprestamcp/oauth.php/<documento>`.
+
+### 4.1.2. Token en la URL (alternativa sin OAuth)
+
+Para clientes que no pueden enviar la cabecera `Authorization` ni usar OAuth:
 
 1. En la página de configuración del módulo pulsa **Activar token en la URL**
    (desactivado por defecto).
