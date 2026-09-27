@@ -38,7 +38,7 @@ class Dwcprestamcp extends Module
     {
         $this->name = 'dwcprestamcp';
         $this->tab = 'administration';
-        $this->version = '2.13.1';
+        $this->version = '2.13.2';
         $this->author = 'DWC';
         $this->need_instance = 0;
         $this->ps_versions_compliancy = ['min' => '8.2.0', 'max' => _PS_VERSION_];
@@ -117,7 +117,7 @@ class Dwcprestamcp extends Module
                 . "<IfModule mod_rewrite.c>\n"
                 . "RewriteEngine on\n"
                 . "RewriteRule ^modules/dwcprestamcp/\\.well-known/(oauth-authorization-server|openid-configuration|oauth-protected-resource)(/.*)?$ modules/dwcprestamcp/oauth.php/$1 [L]\n"
-                . ($atDomainRoot ? "RewriteRule ^\\.well-known/(oauth-authorization-server|openid-configuration)(/modules/dwcprestamcp)?/?$ modules/dwcprestamcp/oauth.php/$1 [L]\n"
+                . ($atDomainRoot ? "RewriteRule ^\\.well-known/(oauth-authorization-server|openid-configuration)(/modules/dwcprestamcp(/oauth\\.php)?)?/?$ modules/dwcprestamcp/oauth.php/$1 [L]\n"
                     . "RewriteRule ^\\.well-known/oauth-protected-resource(/modules/dwcprestamcp(/mcp\\.php)?)?/?$ modules/dwcprestamcp/oauth.php/oauth-protected-resource [L]\n" : '')
                 . "</IfModule>\n"
                 . self::HTACCESS_END . "\n\n" . $content;

@@ -72,9 +72,15 @@ class OAuthServer
         return \Tools::getShopDomainSsl(true) . __PS_BASE_URI__ . 'modules/dwcprestamcp/';
     }
 
+    /**
+     * The issuer is oauth.php itself, so clients that append the discovery
+     * path (oauth.php/.well-known/openid-configuration…) reach it through
+     * PATH_INFO without any rewrite rule; the root .htaccess rules only add
+     * the domain-root variants.
+     */
     public static function issuer(): string
     {
-        return rtrim(self::moduleUrl(), '/');
+        return self::moduleUrl() . 'oauth.php';
     }
 
     public static function resourceMetadataUrl(): string
