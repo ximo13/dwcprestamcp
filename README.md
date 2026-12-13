@@ -118,6 +118,10 @@ enable the token as a URL parameter (`mcp.php?key=…`, disabled by default).
 | `dwc_get_product_content`     | read-only | A product's descriptions and SEO meta (with lengths) for review/improvement. |
 | `dwc_get_seo_report`          | read-only | DWC SEO report for the connection's shop: catalog health, opportunities, cached Google metrics, daily history and top pages. Requires `dwcseo`. |
 | `dwc_get_geoip_security_report` | read-only | Global GeoIP protection settings and current-shop traffic statistics, country rankings, daily series and recent events. Requires `dwcgeoipsecurity` with its reporting API. |
+| `dwc_list_modules`            | read-only | Installed PrestaShop modules for the current shop (name, version, active status). |
+| `dwc_get_module_info`         | read-only | Detailed metadata, PrestaShop compatibility and registered hooks of an installed module. |
+| `dwc_get_module_config`       | read-only | Non-sensitive `ps_configuration` keys of an installed module (secrets are redacted). |
+| `dwc_update_module_config`    | **write** | Update existing `ps_configuration` keys of an installed module (never installs, uninstalls, enables, disables or resets). Preview first; applies only with `confirm=true`. |
 | `dwc_update_product`          | **write** | Update a product: price, cost price, tax rules group, active, name, reference, EAN/UPC/ISBN/MPN, weight and dimensions, visibility, orderable, show price, minimal quantity, condition, out-of-stock behaviour, friendly URL, availability labels, on-sale, stock (only provided fields change; translated fields in one language, `language` ISO code). |
 | `dwc_update_combination`      | **write** | Edit a combination: price impact, reference, EAN-13, weight impact, default combination. |
 | `dwc_create_combination`      | **write** | Create a combination from one attribute per group, with price impact, reference, EAN, weight and initial stock. |

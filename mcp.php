@@ -34,6 +34,6 @@ if (!is_file($autoload)) {
 require_once $autoload;
 
 $module = Module::getInstanceByName('dwcprestamcp');
-$version = ($module instanceof Module) ? (string) $module->version : '2.14.4';
+$version = ($module instanceof Module) ? (string) $module->version : '2.15.0';
 
 DWC\PrestaMcp\Http\McpHttpHandler::handle($moduleDir, $version);

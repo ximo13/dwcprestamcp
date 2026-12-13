@@ -3,3 +3,4 @@
 .phpstan.cache/
 .DS_Store
 *.log
+*.zip

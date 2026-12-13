@@ -2,7 +2,7 @@
 <module>
     <name>dwcprestamcp</name>
     <displayName><![CDATA[DWC PrestaShop MCP]]></displayName>
-    <version><![CDATA[2.14.4]]></version>
+    <version><![CDATA[2.15.0]]></version>
     <description><![CDATA[Standalone MCP server: expose your store to AI agents over its own authenticated endpoint.]]></description>
     <author><![CDATA[DWC]]></author>
     <tab><![CDATA[administration]]></tab>

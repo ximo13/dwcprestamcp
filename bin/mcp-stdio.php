@@ -72,7 +72,7 @@ require $psRoot . '/config/config.inc.php';
 
 // --- Build and run the MCP server over STDIO. ---
 $module = Module::getInstanceByName('dwcprestamcp');
-$version = ($module instanceof Module) ? (string) $module->version : '2.14.4';
+$version = ($module instanceof Module) ? (string) $module->version : '2.15.0';
 $factory = new McpServerFactory($moduleDir, $version);
 $server = $factory->buildServer();
 $server->run(new StdioTransport());

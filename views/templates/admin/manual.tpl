@@ -88,6 +88,10 @@
                             <li><a href="#dwc-tool-store-info">Ver los datos de la tienda <span class="dwc-toc-badge read">consulta</span></a></li>
                             <li><a href="#dwc-tool-seo-report">Ver el informe SEO (DWC SEO) <span class="dwc-toc-badge read">consulta</span></a></li>
                             <li><a href="#dwc-tool-geoip-report">Ver el informe de seguridad GeoIP <span class="dwc-toc-badge read">consulta</span></a></li>
+                            <li><a href="#dwc-tool-list-modules">Ver módulos instalados <span class="dwc-toc-badge read">consulta</span></a></li>
+                            <li><a href="#dwc-tool-module-info">Ver detalles y hooks de un módulo <span class="dwc-toc-badge read">consulta</span></a></li>
+                            <li><a href="#dwc-tool-module-config">Ver configuración de un módulo <span class="dwc-toc-badge read">consulta</span></a></li>
+                            <li><a href="#dwc-tool-update-module-config">Configurar un módulo <span class="dwc-toc-badge write">modifica</span></a></li>
                         </ol>
                     </li>
                     <li><a href="#dwc-cat-productos"><strong>Productos</strong></a>
@@ -156,7 +160,7 @@
                 de IA (Claude, ChatGPT, Gemini, MCP Inspector) mediante su propio endpoint
                 HTTP autenticado por token. No depende de <code>ps_mcp_server</code>.
             </p>
-            <p><strong>Módulo:</strong> dwcprestamcp &middot; <strong>Versión:</strong> 2.14.4 &middot; <strong>Licencia:</strong> MIT</p>
+            <p><strong>Módulo:</strong> dwcprestamcp &middot; <strong>Versión:</strong> 2.15.0 &middot; <strong>Licencia:</strong> MIT</p>
             <p>
                 Este manual está pensado para crecer: primero la configuración, después una
                 sección por cada herramienta con <strong>ejemplos de uso</strong>. Cuando
@@ -393,6 +397,51 @@ composer install --no-dev</code></pre>
                 <div class="dwc-example">
                     <p>&ldquo;Muéstrame el informe de seguridad GeoIP de los últimos 30 días.&rdquo;</p>
                     <p>&ldquo;¿Qué países se han bloqueado más esta semana?&rdquo;</p>
+                </div>
+            </div>
+
+            <!-- ---------- Ver módulos instalados ---------- -->
+            <div id="dwc-tool-list-modules" style="padding-top: 25px;">
+                <h5>Ver módulos instalados &nbsp;<span class="label label-read">consulta</span></h5>
+                <p>Lista los módulos instalados en la tienda actual con su nombre técnico, versión y estado (activo o inactivo). Permite filtrar por texto o estado.</p>
+
+                <p><strong>Ejemplos de frases:</strong></p>
+                <div class="dwc-example">
+                    <p>&ldquo;¿Qué módulos activos tengo instalados?&rdquo;</p>
+                    <p>&ldquo;Busca los módulos cuyo nombre contenga &lsquo;seo&rsquo;.&rdquo;</p>
+                </div>
+            </div>
+
+            <!-- ---------- Ver detalles y hooks de un módulo ---------- -->
+            <div id="dwc-tool-module-info" style="padding-top: 25px;">
+                <h5>Ver detalles y hooks de un módulo &nbsp;<span class="label label-read">consulta</span></h5>
+                <p>Muestra el nombre visible, descripción, autor, versión, compatibilidad con PrestaShop, si es configurable y los <strong>hooks</strong> en los que está enganchado.</p>
+
+                <p><strong>Ejemplos de frases:</strong></p>
+                <div class="dwc-example">
+                    <p>&ldquo;Dime en qué hooks está enganchado el módulo ps_emailsubscription.&rdquo;</p>
+                </div>
+            </div>
+
+            <!-- ---------- Ver configuración de un módulo ---------- -->
+            <div id="dwc-tool-module-config" style="padding-top: 25px;">
+                <h5>Ver configuración de un módulo &nbsp;<span class="label label-read">consulta</span></h5>
+                <p>Lee las claves de configuración (<code>ps_configuration</code>) de un módulo instalado. Oculta automáticamente cualquier clave sensible (contraseñas, tokens, API keys, secretos) y bloquea el acceso a <code>dwcprestamcp</code>.</p>
+
+                <p><strong>Ejemplos de frases:</strong></p>
+                <div class="dwc-example">
+                    <p>&ldquo;Enséñame la configuración actual del módulo blockreassurance.&rdquo;</p>
+                </div>
+            </div>
+
+            <!-- ---------- Configurar un módulo ---------- -->
+            <div id="dwc-tool-update-module-config" style="padding-top: 25px;">
+                <h5>Configurar un módulo &nbsp;<span class="label label-write">modifica</span></h5>
+                <p>Modifica claves existentes de configuración de un módulo en la tienda actual. <strong>Nunca</strong> instala, desinstala, activa, desactiva ni reinicia módulos, y bloquea claves sensibles o críticas de la tienda. Muestra siempre una vista previa antes de aplicar.</p>
+
+                <p><strong>Ejemplos de frases:</strong></p>
+                <div class="dwc-example">
+                    <p>&ldquo;Revisa la configuración del módulo ps_emailsubscription y cambia el parámetro de cupón, enseñándome primero el cambio antes de aplicarlo.&rdquo;</p>
                 </div>
             </div>
 

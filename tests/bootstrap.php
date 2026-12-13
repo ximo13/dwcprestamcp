@@ -60,6 +60,11 @@ if (!class_exists('Configuration', false)) {
             return null;
         }
 
+        public static function updateValue(string $key, mixed $values, bool $html = false, ?int $idShopGroup = null, ?int $idShop = null): bool
+        {
+            return true;
+        }
+
         public static function updateGlobalValue(string $key, mixed $value): bool
         {
             return true;
@@ -629,6 +634,17 @@ if (!class_exists('Context', false)) {
 if (!class_exists('Module', false)) {
     class Module
     {
+        public string $displayName = '';
+
+        public string $description = '';
+
+        public string $author = '';
+
+        public string $tab = '';
+
+        /** @var array<string, string> */
+        public array $ps_versions_compliancy = [];
+
         public static function isInstalled(string $name): bool
         {
             return false;

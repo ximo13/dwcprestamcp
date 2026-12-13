@@ -58,3 +58,6 @@ jobs:
 
       - name: GeoIP report boundary checks
         run: php tests/geoip-report.php
+
+      - name: Module tools boundary checks
+        run: php tests/module-tools.php
