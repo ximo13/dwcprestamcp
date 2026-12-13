@@ -235,12 +235,24 @@ class ProductQueryTools
             return ['id_product' => (int) $id_product, 'found' => false, 'message' => 'No stock data for this product.'];
         }
 
+        $hasCombinations = false;
+        foreach ($rows as $r) {
+            if ((int) $r['id_product_attribute'] > 0) {
+                $hasCombinations = true;
+                break;
+            }
+        }
+
         $total = 0;
         $breakdown = [];
         foreach ($rows as $r) {
             $idpa = (int) $r['id_product_attribute'];
             $qty = (int) $r['quantity'];
             if ($idpa === 0) {
+                // PrestaShop stores the sum of all combinations in row 0; skip it when combinations exist to avoid double-counting.
+                if ($hasCombinations) {
+                    continue;
+                }
                 $total += $qty;
                 $breakdown[] = ['id_product_attribute' => 0, 'combination' => 'Base', 'quantity' => $qty];
                 continue;

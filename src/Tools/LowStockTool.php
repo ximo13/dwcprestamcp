@@ -65,11 +65,15 @@ class LowStockTool
                 FROM `' . _DB_PREFIX_ . 'stock_available` sa
                 INNER JOIN `' . _DB_PREFIX_ . 'product` p
                     ON p.id_product = sa.id_product
+                INNER JOIN `' . _DB_PREFIX_ . 'product_shop` ps
+                    ON ps.id_product = p.id_product
+                    AND ps.id_shop = ' . $idShop . '
                 INNER JOIN `' . _DB_PREFIX_ . 'product_lang` pl
                     ON pl.id_product = sa.id_product
                     AND pl.id_lang = ' . $idLang . '
                     AND pl.id_shop = ' . $idShop . '
                 WHERE sa.id_product_attribute = 0
+                    AND sa.id_shop = ' . $idShop . '
                     AND sa.quantity <= ' . $threshold . '
                 ORDER BY sa.quantity ASC, sa.id_product ASC
                 LIMIT ' . $limit;

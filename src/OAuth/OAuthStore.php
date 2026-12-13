@@ -85,8 +85,17 @@ class OAuthStore
      */
     public static function registerClient(string $name, array $redirectUris): string
     {
+        $db = \Db::getInstance();
+        // Purge stale registrations (> 1 day) that hold no unexpired tokens or codes.
+        $db->execute(
+            'DELETE c FROM `' . _DB_PREFIX_ . 'dwcmcp_oauth_client` c
+             LEFT JOIN `' . _DB_PREFIX_ . 'dwcmcp_oauth_token` t ON t.client_id = c.client_id AND t.expires_at >= NOW()
+             LEFT JOIN `' . _DB_PREFIX_ . 'dwcmcp_oauth_code` o ON o.client_id = c.client_id AND o.expires_at >= NOW()
+             WHERE t.token_hash IS NULL AND o.code_hash IS NULL AND c.date_add < (NOW() - INTERVAL 1 DAY)'
+        );
+
         $clientId = 'dwc_' . bin2hex(random_bytes(16));
-        \Db::getInstance()->insert('dwcmcp_oauth_client', [
+        $db->insert('dwcmcp_oauth_client', [
             'client_id' => pSQL($clientId),
             'client_name' => pSQL(mb_substr($name, 0, 255)),
             'redirect_uris' => pSQL((string) json_encode(array_values($redirectUris), JSON_UNESCAPED_SLASHES)),

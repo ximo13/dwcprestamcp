@@ -39,8 +39,9 @@ class CustomerTools
         int $limit = 20
     ): array {
         $limit = min(100, max(1, $limit));
+        [, $idShop] = ProductQueryTools::ctx();
 
-        $where = 'c.deleted = 0';
+        $where = 'c.deleted = 0 AND c.id_shop = ' . $idShop;
         if ($email !== null && trim($email) !== '') {
             $where .= ' AND c.email LIKE \'%' . pSQL(trim($email), true) . '%\'';
         }

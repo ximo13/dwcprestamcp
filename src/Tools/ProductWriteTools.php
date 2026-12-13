@@ -149,13 +149,18 @@ class ProductWriteTools
         }
 
         $updated = 0;
+        $updatedIds = [];
         foreach ($changes as $c) {
             $price = number_format($c['new_price'], 6, '.', '');
             $ok = $db->execute('UPDATE `' . _DB_PREFIX_ . 'product` SET price = ' . $price . ', date_upd = NOW() WHERE id_product = ' . $c['id_product'])
                 && $db->execute('UPDATE `' . _DB_PREFIX_ . 'product_shop` SET price = ' . $price . ', date_upd = NOW() WHERE id_product = ' . $c['id_product'] . ' AND id_shop = ' . $idShop);
             if ($ok) {
                 ++$updated;
+                $updatedIds[] = $c['id_product'];
             }
+        }
+        if ($updatedIds !== []) {
+            \SpecificPriceRule::applyAllRules($updatedIds);
         }
 
         return [

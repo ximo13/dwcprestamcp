@@ -38,7 +38,7 @@ class Dwcprestamcp extends Module
     {
         $this->name = 'dwcprestamcp';
         $this->tab = 'administration';
-        $this->version = '2.14.0';
+        $this->version = '2.14.4';
         $this->author = 'DWC';
         $this->need_instance = 0;
         $this->ps_versions_compliancy = ['min' => '8.2.0', 'max' => _PS_VERSION_];
@@ -63,7 +63,8 @@ class Dwcprestamcp extends Module
     {
         $ok = parent::install()
             && $this->regenerateToken()
-            && OAuthStore::install();
+            && OAuthStore::install()
+            && $this->registerHook('actionHtaccessCreate');
         if ($ok) {
             self::updateRootHtaccess(true);
         }
@@ -77,8 +78,30 @@ class Dwcprestamcp extends Module
         Configuration::deleteByName(self::URL_TOKEN_KEY);
         OAuthStore::uninstall();
         self::updateRootHtaccess(false);
+        self::clearSessionDir();
 
         return parent::uninstall();
+    }
+
+    private static function clearSessionDir(): void
+    {
+        $sessionDir = rtrim((string) _PS_CACHE_DIR_, '/') . '/dwcprestamcp_mcp_sessions';
+        if (!is_dir($sessionDir)) {
+            return;
+        }
+        $entries = @scandir($sessionDir);
+        if (is_array($entries)) {
+            foreach ($entries as $entry) {
+                if ($entry === '.' || $entry === '..') {
+                    continue;
+                }
+                $path = $sessionDir . '/' . $entry;
+                if (is_file($path)) {
+                    @unlink($path);
+                }
+            }
+        }
+        @rmdir($sessionDir);
     }
 
     /**
@@ -112,18 +135,46 @@ class Dwcprestamcp extends Module
         $content = (string) file_get_contents($file);
         $content = (string) preg_replace('/' . preg_quote(self::HTACCESS_START, '/') . '.*?' . preg_quote(self::HTACCESS_END, '/') . '\R*/s', '', $content);
         if ($add) {
-            $atDomainRoot = __PS_BASE_URI__ === '/';
-            $content = self::HTACCESS_START . "\n"
-                . "<IfModule mod_rewrite.c>\n"
-                . "RewriteEngine on\n"
-                . "RewriteRule ^modules/dwcprestamcp/\\.well-known/(oauth-authorization-server|openid-configuration|oauth-protected-resource)(/.*)?$ modules/dwcprestamcp/oauth.php/$1 [L]\n"
-                . ($atDomainRoot ? "RewriteRule ^\\.well-known/(oauth-authorization-server|openid-configuration)(/modules/dwcprestamcp(/oauth\\.php)?)?/?$ modules/dwcprestamcp/oauth.php/$1 [L]\n"
-                    . "RewriteRule ^\\.well-known/oauth-protected-resource(/modules/dwcprestamcp(/mcp\\.php)?)?/?$ modules/dwcprestamcp/oauth.php/oauth-protected-resource [L]\n" : '')
-                . "</IfModule>\n"
-                . self::HTACCESS_END . "\n\n" . $content;
+            $content = self::rootHtaccessRules() . "\n" . $content;
         }
 
         return file_put_contents($file, $content) !== false;
+    }
+
+    /**
+     * The OAuth discovery block for the root .htaccess.
+     */
+    public static function rootHtaccessRules(): string
+    {
+        $atDomainRoot = __PS_BASE_URI__ === '/';
+
+        return self::HTACCESS_START . "\n"
+            . "<IfModule mod_rewrite.c>\n"
+            . "RewriteEngine on\n"
+            . "RewriteRule ^modules/dwcprestamcp/\\.well-known/(oauth-authorization-server|openid-configuration|oauth-protected-resource)(/.*)?$ modules/dwcprestamcp/oauth.php/$1 [L]\n"
+            . ($atDomainRoot ? "RewriteRule ^\\.well-known/(oauth-authorization-server|openid-configuration)(/modules/dwcprestamcp(/oauth\\.php)?)?/?$ modules/dwcprestamcp/oauth.php/$1 [L]\n"
+                . "RewriteRule ^\\.well-known/oauth-protected-resource(/modules/dwcprestamcp(/mcp\\.php)?)?/?$ modules/dwcprestamcp/oauth.php/oauth-protected-resource [L]\n" : '')
+            . "</IfModule>\n"
+            . self::HTACCESS_END . "\n";
+    }
+
+    /**
+     * Whether the root .htaccess currently holds the up-to-date OAuth rules.
+     */
+    public static function rootHtaccessOk(): bool
+    {
+        $file = _PS_ROOT_DIR_ . '/.htaccess';
+
+        return is_file($file) && strpos((string) file_get_contents($file), self::rootHtaccessRules()) !== false;
+    }
+
+    /**
+     * PrestaShop rewrote the root .htaccess (SEO & URLs, friendly URLs...):
+     * put the OAuth rules back.
+     */
+    public function hookActionHtaccessCreate(): void
+    {
+        self::updateRootHtaccess(true);
     }
 
     /**
@@ -176,6 +227,17 @@ class Dwcprestamcp extends Module
                 [],
                 'Modules.Dwcprestamcp.Admin'
             ));
+        }
+
+        // Self-heal the OAuth discovery rules: an install without the rules
+        // (root .htaccess not writable at the time, or rewritten later)
+        // leaves ChatGPT unable to detect OAuth.
+        if (!self::rootHtaccessOk() && !(self::updateRootHtaccess(true) && self::rootHtaccessOk())) {
+            $output .= $this->displayWarning($this->trans(
+                'The OAuth discovery rules could not be written to the shop\'s root .htaccess (file not writable), so clients like ChatGPT cannot detect OAuth. Make the root .htaccess writable and reopen this page, or add these lines at the top of it:',
+                [],
+                'Modules.Dwcprestamcp.Admin'
+            ) . '<pre>' . htmlspecialchars(self::rootHtaccessRules()) . '</pre>');
         }
 
         $endpoint = $this->getEndpointUrl();

@@ -638,5 +638,32 @@ if (!class_exists('Module', false)) {
         {
             return false;
         }
+
+        public static function getInstanceByName(string $name): Module|false
+        {
+            return false;
+        }
+    }
+}
+
+// Optional module: only the public, read-only export API is used.
+if (!class_exists('Dwcgeoipsecurity', false)) {
+    class Dwcgeoipsecurity extends Module
+    {
+        /** @return array<string, mixed> */
+        public function getSecurityReport(int $shopId, int $days = 30, int $eventLimit = 40): array
+        {
+            return [];
+        }
+    }
+}
+
+if (!class_exists('DwcseoAiExport', false)) {
+    class DwcseoAiExport
+    {
+        public function build(int $shopId): string
+        {
+            return '';
+        }
     }
 }

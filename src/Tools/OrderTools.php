@@ -42,9 +42,9 @@ class OrderTools
         int $limit = 20
     ): array {
         $limit = min(100, max(1, $limit));
-        [$idLang] = self::ctx();
+        [$idLang, $idShop] = self::ctx();
 
-        $where = '1';
+        $where = 'o.id_shop = ' . $idShop;
         if ($id_order_state !== null) {
             $where .= ' AND o.current_state = ' . (int) $id_order_state;
         }
@@ -110,7 +110,9 @@ class OrderTools
             return ['success' => false, 'message' => 'Dates must be in YYYY-MM-DD format.'];
         }
 
-        $where = 'o.date_add BETWEEN \'' . pSQL($date_from) . ' 00:00:00\' AND \'' . pSQL($date_to) . ' 23:59:59\'';
+        [, $idShop] = self::ctx();
+
+        $where = 'o.id_shop = ' . $idShop . ' AND o.date_add BETWEEN \'' . pSQL($date_from) . ' 00:00:00\' AND \'' . pSQL($date_to) . ' 23:59:59\'';
         if ($valid_only !== false) {
             $where .= ' AND o.valid = 1';
         }
@@ -159,8 +161,9 @@ class OrderTools
         int $limit = 10
     ): array {
         $limit = min(50, max(1, $limit));
+        [, $idShop] = self::ctx();
 
-        $where = 'o.valid = 1';
+        $where = 'o.valid = 1 AND o.id_shop = ' . $idShop;
         if ($date_from !== null && self::isDate($date_from)) {
             $where .= ' AND o.date_add >= \'' . pSQL($date_from) . ' 00:00:00\'';
         }
@@ -168,7 +171,7 @@ class OrderTools
             $where .= ' AND o.date_add <= \'' . pSQL($date_to) . ' 23:59:59\'';
         }
 
-        $sql = 'SELECT od.product_id AS id_product, od.product_name AS name, od.product_reference AS reference,
+        $sql = 'SELECT od.product_id AS id_product, MAX(od.product_name) AS name, MAX(od.product_reference) AS reference,
                        SUM(od.product_quantity) AS qty_sold,
                        SUM(od.total_price_tax_incl) AS revenue
                 FROM `' . _DB_PREFIX_ . 'order_detail` od
@@ -220,6 +223,7 @@ class OrderTools
     ): array {
         $days = min(90, max(1, $days));
         $limit = min(100, max(1, $limit));
+        [, $idShop] = self::ctx();
 
         $sql = 'SELECT ca.id_cart, ca.date_upd,
                        CONCAT(c.firstname, " ", c.lastname) AS customer, c.email,
@@ -228,6 +232,7 @@ class OrderTools
                 LEFT JOIN `' . _DB_PREFIX_ . 'orders` o ON o.id_cart = ca.id_cart
                 LEFT JOIN `' . _DB_PREFIX_ . 'customer` c ON c.id_customer = ca.id_customer
                 WHERE o.id_order IS NULL
+                    AND ca.id_shop = ' . $idShop . '
                     AND ca.date_upd >= (NOW() - INTERVAL ' . $days . ' DAY)
                     AND EXISTS (SELECT 1 FROM `' . _DB_PREFIX_ . 'cart_product` cp WHERE cp.id_cart = ca.id_cart)
                 ORDER BY ca.date_upd DESC

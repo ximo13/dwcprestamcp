@@ -52,3 +52,9 @@ jobs:
 
       - name: PHPStan
         run: vendor/bin/phpstan analyse --no-progress --error-format=github
+
+      - name: SEO report boundary checks
+        run: php tests/seo-report.php
+
+      - name: GeoIP report boundary checks
+        run: php tests/geoip-report.php

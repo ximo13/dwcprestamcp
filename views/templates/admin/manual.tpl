@@ -86,6 +86,8 @@
                     <li><a href="#dwc-cat-tienda"><strong>Tienda</strong></a>
                         <ol class="dwc-toc-sub">
                             <li><a href="#dwc-tool-store-info">Ver los datos de la tienda <span class="dwc-toc-badge read">consulta</span></a></li>
+                            <li><a href="#dwc-tool-seo-report">Ver el informe SEO (DWC SEO) <span class="dwc-toc-badge read">consulta</span></a></li>
+                            <li><a href="#dwc-tool-geoip-report">Ver el informe de seguridad GeoIP <span class="dwc-toc-badge read">consulta</span></a></li>
                         </ol>
                     </li>
                     <li><a href="#dwc-cat-productos"><strong>Productos</strong></a>
@@ -154,7 +156,7 @@
                 de IA (Claude, ChatGPT, Gemini, MCP Inspector) mediante su propio endpoint
                 HTTP autenticado por token. No depende de <code>ps_mcp_server</code>.
             </p>
-            <p><strong>Módulo:</strong> dwcprestamcp &middot; <strong>Versión:</strong> 2.3.0 &middot; <strong>Licencia:</strong> MIT</p>
+            <p><strong>Módulo:</strong> dwcprestamcp &middot; <strong>Versión:</strong> 2.14.4 &middot; <strong>Licencia:</strong> MIT</p>
             <p>
                 Este manual está pensado para crecer: primero la configuración, después una
                 sección por cada herramienta con <strong>ejemplos de uso</strong>. Cuando
@@ -367,6 +369,30 @@ composer install --no-dev</code></pre>
                     <p>&ldquo;Dime los datos de mi tienda.&rdquo;</p>
                     <p>&ldquo;¿Qué versión de PrestaShop tengo?&rdquo;</p>
                     <p>&ldquo;¿En qué idioma y moneda está configurada la tienda?&rdquo;</p>
+                </div>
+            </div>
+
+            <!-- ---------- Ver informe SEO ---------- -->
+            <div id="dwc-tool-seo-report" style="padding-top: 25px;">
+                <h5>Ver el informe SEO (DWC SEO) &nbsp;<span class="label label-read">consulta</span></h5>
+                <p>Lee el informe SEO de la tienda actual generado por el módulo <code>dwcseo</code> (salud del catálogo, oportunidades de mejora, métricas en caché de Search Console y GA4, historial diario y páginas principales). Requiere tener <code>dwcseo</code> activado; no refresca datos en Google ni modifica nada.</p>
+
+                <p><strong>Ejemplos de frases:</strong></p>
+                <div class="dwc-example">
+                    <p>&ldquo;Dame el informe SEO de la tienda.&rdquo;</p>
+                    <p>&ldquo;¿Qué oportunidades de mejora SEO tengo ahora mismo?&rdquo;</p>
+                </div>
+            </div>
+
+            <!-- ---------- Ver informe de seguridad GeoIP ---------- -->
+            <div id="dwc-tool-geoip-report" style="padding-top: 25px;">
+                <h5>Ver el informe de seguridad GeoIP &nbsp;<span class="label label-read">consulta</span></h5>
+                <p>Lee la configuración de protección y las estadísticas de tráfico de la tienda actual del módulo <code>dwcgeoipsecurity</code> (países permitidos/bloqueados, política de bots, totales, serie diaria y eventos recientes). Requiere tener <code>dwcgeoipsecurity</code> activado; omite IPs, rutas y secretos.</p>
+
+                <p><strong>Ejemplos de frases:</strong></p>
+                <div class="dwc-example">
+                    <p>&ldquo;Muéstrame el informe de seguridad GeoIP de los últimos 30 días.&rdquo;</p>
+                    <p>&ldquo;¿Qué países se han bloqueado más esta semana?&rdquo;</p>
                 </div>
             </div>
 

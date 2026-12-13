@@ -31,6 +31,12 @@ find . -type f -name '*.php' -not -path './vendor/*' -print0 | xargs -0 -n1 php 
 
 # Static analysis (level 6, must be clean)
 composer exec phpstan analyse
+
+# SEO report shop/access boundary checks (no live database required)
+php tests/seo-report.php
+
+# GeoIP report shop/access boundary checks (no live database required)
+php tests/geoip-report.php
 ```
 
 PHPStan analyses `src/` only. `tests/bootstrap.php` provides minimal stubs of the

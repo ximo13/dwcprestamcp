@@ -116,6 +116,8 @@ enable the token as a URL parameter (`mcp.php?key=…`, disabled by default).
 | `dwc_get_abandoned_carts`     | read-only | Carts with products but no order, within the last N days.         |
 | `dwc_get_products_missing_content` | read-only | Products whose short/long description or meta is empty or too short (content/SEO audit). |
 | `dwc_get_product_content`     | read-only | A product's descriptions and SEO meta (with lengths) for review/improvement. |
+| `dwc_get_seo_report`          | read-only | DWC SEO report for the connection's shop: catalog health, opportunities, cached Google metrics, daily history and top pages. Requires `dwcseo`. |
+| `dwc_get_geoip_security_report` | read-only | Global GeoIP protection settings and current-shop traffic statistics, country rankings, daily series and recent events. Requires `dwcgeoipsecurity` with its reporting API. |
 | `dwc_update_product`          | **write** | Update a product: price, cost price, tax rules group, active, name, reference, EAN/UPC/ISBN/MPN, weight and dimensions, visibility, orderable, show price, minimal quantity, condition, out-of-stock behaviour, friendly URL, availability labels, on-sale, stock (only provided fields change; translated fields in one language, `language` ISO code). |
 | `dwc_update_combination`      | **write** | Edit a combination: price impact, reference, EAN-13, weight impact, default combination. |
 | `dwc_create_combination`      | **write** | Create a combination from one attribute per group, with price impact, reference, EAN, weight and initial stock. |
@@ -132,6 +134,46 @@ enable the token as a URL parameter (`mcp.php?key=…`, disabled by default).
 | `dwc_update_product_tags`     | **write** | Add, remove or replace the tags of a product in one language. |
 | `dwc_update_product_description` | **write** | Update a product's short and/or long description, in the default language or another one (`language` ISO code). |
 | `dwc_update_product_meta`     | **write** | Update a product's SEO meta title and/or meta description, in the default language or another one (`language` ISO code). |
+
+### DWC SEO reports
+
+`dwc_get_seo_report` has no parameters and uses only the current connection's
+shop. It requires `dwcseo` enabled in that shop and a version providing
+`DwcseoAiExport`. It reuses that module's offline Markdown report, limited to
+50 opportunities, 50 pages and 56 days of history. Google data retains its
+original refresh date; this tool does not refresh it. Without Google data,
+the report still includes the catalog audit.
+
+Access follows the existing MCP authentication: any authenticated MCP client
+can read this report, just like the other reporting tools. There is no separate
+SEO scope or back-office employee permission. STDIO relies on local process
+access. No Google credentials are returned and no data is changed.
+
+If the shop context or module is unavailable, the result has `available: false`
+and a message. Successful results contain `shop_id`, `format: markdown` and
+`report`. Reconnect or refresh the MCP client's tool list after deploying.
+
+### DWC GeoIP Security reports
+
+`dwc_get_geoip_security_report` accepts `days` (1-90, default 30) for aggregate
+statistics and `event_limit` (0-100, default 40; 0 skips events). Dates are UTC.
+Recent events are the latest retained records, independent of `days`.
+The tool uses the connection's shop and requires `dwcgeoipsecurity` enabled there.
+Deploy the updated GeoIP module too: its `getSecurityReport()` API and
+`src/Stats/SecurityReport.php` provide the read-only projection.
+
+Protection settings apply globally; statistics and events belong to the current
+shop. The result explicitly identifies this scope. It includes country rules,
+monitor/block mode, provider, engine, crawler policy and exception counts.
+Secrets, license/account details, salts, IPs, exception values, filesystem/admin
+paths, request paths and user agents are omitted. It does not initialize tokens,
+download databases, run DNS checks, import logs or change protection/.htaccess.
+Missing stored configuration is identified with `configuration_stored: false`.
+
+Access uses the existing MCP authentication, without a separate GeoIP scope or
+employee permission. Success returns `available: true`, `shop_id` and `report`;
+missing/disabled/incompatible modules or failures return `available: false` and
+a message. Reconnect or refresh the MCP client's tools after deploying.
 
 ## Security
 

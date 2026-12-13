@@ -193,16 +193,19 @@ class OAuthServer
     {
         $parts = parse_url($url);
         $host = is_array($parts) ? (string) ($parts['host'] ?? '') : '';
-        if ($host === '' || isset($parts['fragment']) || !self::isPublicHost($host)) {
+        $port = is_array($parts) && isset($parts['port']) ? (int) $parts['port'] : 443;
+        if ($host === '' || isset($parts['fragment']) || $port < 1) {
             return null;
         }
-        $ctx = stream_context_create([
-            'http' => ['method' => 'GET', 'timeout' => 5, 'follow_location' => 0, 'header' => "Accept: application/json\r\n", 'ignore_errors' => false],
-            'ssl' => ['verify_peer' => true, 'verify_peer_name' => true],
-        ]);
-        $body = @file_get_contents($url, false, $ctx, 0, 65536);
+        $ip = self::resolvePublicIp($host);
+        if ($ip === null) {
+            return null;
+        }
+        $body = self::httpGet($url, $host, $port, $ip);
         $doc = is_string($body) ? json_decode($body, true) : null;
         if (!is_array($doc) || ($doc['client_id'] ?? null) !== $url || !is_array($doc['redirect_uris'] ?? null)) {
+            self::log('Client metadata document rejected: ' . $url . ' (' . ($body === null ? 'download failed' : 'invalid document') . ')');
+
             return null;
         }
         $uris = [];
@@ -219,20 +222,85 @@ class OAuthServer
         return ['client_id' => $url, 'client_name' => $name, 'redirect_uris' => $uris];
     }
 
-    /** Refuse metadata URLs that resolve to private or reserved addresses (SSRF). */
-    private static function isPublicHost(string $host): bool
+    /**
+     * GET a small JSON document. cURL first (with pinned IPv4 to prevent DNS
+     * rebinding and IPv6 SSRF bypasses): many hosts disable allow_url_fopen,
+     * which silently broke file_get_contents. Both send a User-Agent, since
+     * some origins reject requests without one.
+     */
+    private static function httpGet(string $url, string $host, int $port, string $ip): ?string
     {
-        $ips = filter_var($host, FILTER_VALIDATE_IP) ? [$host] : (gethostbynamel($host) ?: []);
-        if ($ips === []) {
-            return false;
+        $ua = 'DWC-PrestaMCP (+' . \Tools::getShopDomainSsl(true) . ')';
+        if (function_exists('curl_init')) {
+            $ch = curl_init($url);
+            curl_setopt_array($ch, [
+                CURLOPT_RETURNTRANSFER => true,
+                CURLOPT_FOLLOWLOCATION => false,
+                CURLOPT_TIMEOUT => 5,
+                CURLOPT_CONNECTTIMEOUT => 5,
+                CURLOPT_SSL_VERIFYPEER => true,
+                CURLOPT_SSL_VERIFYHOST => 2,
+                CURLOPT_PROTOCOLS => CURLPROTO_HTTPS,
+                CURLOPT_IPRESOLVE => CURL_IPRESOLVE_V4,
+                CURLOPT_RESOLVE => [$host . ':' . $port . ':' . $ip],
+                CURLOPT_USERAGENT => $ua,
+                CURLOPT_HTTPHEADER => ['Accept: application/json'],
+            ]);
+            $body = curl_exec($ch);
+            $code = (int) curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
+            $error = curl_error($ch);
+            curl_close($ch);
+            if (is_string($body) && $code === 200 && strlen($body) <= 65536) {
+                return $body;
+            }
+            self::log('cURL GET ' . $url . ' failed: HTTP ' . $code . ($error !== '' ? ', ' . $error : ''));
+
+            return null;
         }
-        foreach ($ips as $ip) {
-            if (!filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE)) {
-                return false;
+        if (filter_var(ini_get('allow_url_fopen'), FILTER_VALIDATE_BOOLEAN)) {
+            $ctx = stream_context_create([
+                'http' => ['method' => 'GET', 'timeout' => 5, 'follow_location' => 0, 'user_agent' => $ua, 'header' => "Accept: application/json\r\n", 'ignore_errors' => false],
+                'ssl' => ['verify_peer' => true, 'verify_peer_name' => true],
+            ]);
+            $body = @file_get_contents($url, false, $ctx, 0, 65536);
+            if (is_string($body)) {
+                return $body;
             }
         }
 
-        return true;
+        return null;
+    }
+
+    private static function log(string $message): void
+    {
+        if (class_exists('PrestaShopLogger')) {
+            \PrestaShopLogger::addLog('[dwcprestamcp] ' . $message, 2);
+        }
+    }
+
+    /**
+     * Resolve a host to a public IPv4 address, refusing private or reserved
+     * ranges (SSRF). Returns null if any resolved IPv4 is non-public.
+     */
+    private static function resolvePublicIp(string $host): ?string
+    {
+        if (filter_var($host, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4)) {
+            $ips = [$host];
+        } elseif (filter_var($host, FILTER_VALIDATE_IP)) {
+            return null;
+        } else {
+            $ips = gethostbynamel($host) ?: [];
+        }
+        if ($ips === []) {
+            return null;
+        }
+        foreach ($ips as $ip) {
+            if (!filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4 | FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE)) {
+                return null;
+            }
+        }
+
+        return $ips[0];
     }
 
     private static function isAllowedRedirectUri(string $uri): bool
@@ -303,6 +371,7 @@ class OAuthServer
                 $code = OAuthStore::createCode($clientId, $redirectUri, $challenge, self::SCOPE);
                 self::redirect($redirectUri, ['code' => $code, 'state' => $state]);
             }
+            self::log('Failed OAuth authorization attempt for client ' . $clientId . ' from ' . (string) ($_SERVER['REMOTE_ADDR'] ?? 'unknown'));
             usleep(500000);
             $error = self::t('The access key is not correct.');
         }

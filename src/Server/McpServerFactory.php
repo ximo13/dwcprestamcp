@@ -8,10 +8,8 @@
 
 namespace DWC\PrestaMcp\Server;
 
-use Mcp\Schema\Enum\ProtocolVersion;
 use Mcp\Server;
 use Mcp\Server\Session\FileSessionStore;
-use Mcp\Server\Stateless\StatelessProtocol;
 
 /**
  * Builds the standalone MCP server for this module.
@@ -24,21 +22,6 @@ class McpServerFactory
 {
     public const SERVER_NAME = 'DWC PrestaShop MCP';
 
-    /**
-     * Protocol revisions this server is willing to speak. Kept broad so that
-     * different MCP clients (Claude Desktop, ChatGPT, Gemini, MCP Inspector)
-     * can negotiate a common version.
-     *
-     * @var ProtocolVersion[]
-     */
-    private const SUPPORTED_VERSIONS = [
-        ProtocolVersion::V2024_11_05,
-        ProtocolVersion::V2025_03_26,
-        ProtocolVersion::V2025_06_18,
-        ProtocolVersion::V2025_11_25,
-        ProtocolVersion::V2026_07_28,
-    ];
-
     private string $moduleDir;
 
     private string $version;
@@ -47,16 +30,6 @@ class McpServerFactory
     {
         $this->moduleDir = rtrim($moduleDir, '/');
         $this->version = $version;
-    }
-
-    /**
-     * Build a stateless MCP protocol handler. Stateless fits a PrestaShop front
-     * controller: each HTTP request is handled on its own, no server-side
-     * session storage required.
-     */
-    public function buildStateless(): StatelessProtocol
-    {
-        return $this->builder()->buildStateless(self::SUPPORTED_VERSIONS);
     }
 
     /**
