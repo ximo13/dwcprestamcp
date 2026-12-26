@@ -8,6 +8,7 @@
 
 namespace DWC\PrestaMcp\Tools;
 
+use DWC\PrestaMcp\Security\ToolPermissions;
 use Mcp\Capability\Attribute\McpTool;
 use Mcp\Schema\ToolAnnotations;
 
@@ -59,10 +60,8 @@ class StoreInfoTool
             $currencyIso = (string) $context->currency->iso_code;
         }
 
-        return [
+        $info = [
             'shop_name' => $shopName !== '' ? $shopName : 'PrestaShop',
-            'prestashop_version' => _PS_VERSION_,
-            'php_version' => PHP_VERSION,
             'default_language' => $langIso,
             'default_currency' => $currencyIso,
             'languages' => implode(', ', array_map(
@@ -70,5 +69,12 @@ class StoreInfoTool
                 \Language::getLanguages(true)
             )),
         ];
+
+        if (ToolPermissions::isGroupEnabled(ToolPermissions::PRIV_SYSTEM)) {
+            $info['prestashop_version'] = _PS_VERSION_;
+            $info['php_version'] = PHP_VERSION;
+        }
+
+        return $info;
     }
 }

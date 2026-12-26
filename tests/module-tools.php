@@ -76,10 +76,15 @@ check($cfg['settings'][0]['value'] === '1' && $cfg['settings'][0]['redacted'] ==
 check($cfg['settings'][1]['value'] === '[REDACTED]' && $cfg['settings'][1]['redacted'] === true, 'API key must be redacted');
 check($cfg['settings'][2]['value'] === '[REDACTED]' && $cfg['settings'][2]['redacted'] === true, 'Password key must be redacted');
 
-// 3. Sensitive and core keys must be blocked on write
+// 3. Sensitive, core and cross-module keys/prefixes must be blocked
 Db::$row = ['value' => 'old'];
 check(!$write->updateModuleConfig('mymod', [['key' => 'MYMOD_SECRET_TOKEN', 'value' => 'x']], true)['success'], 'Sensitive key write must be refused');
 check(!$write->updateModuleConfig('mymod', [['key' => 'PS_SHOP_DOMAIN', 'value' => 'evil.tld']], true)['success'], 'Core key write must be refused');
+check(!$write->updateModuleConfig('mymod', [['key' => 'PS_USE_HTMLPURIFIER', 'value' => '0']], true)['success'], 'Unlisted core key write via module pretext must be refused');
+check(!$write->updateModuleConfig('mymod', [['key' => 'OTHERMOD_ENABLED', 'value' => '0']], true)['success'], 'Cross-module key write must be refused');
+check(!$write->updateModuleConfig('mymod', [['key' => 'MOLLIE_ACCOUNT', 'value' => 'x']], true)['success'], 'Payment gateway key write must be refused');
+check(!$read->getModuleConfig('mymod', 'PS_')['found'], 'Dumping core PS_* config via prefix parameter must be refused');
+check(!$read->getModuleConfig('mymod', 'MOLLIE_')['found'], 'Dumping payment module config via prefix parameter must be refused');
 
 // 4. Non-existent key must be refused
 Db::$row = false;

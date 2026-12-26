@@ -22,6 +22,7 @@ if (is_file($dwcAutoload)) {
 }
 
 use DWC\PrestaMcp\OAuth\OAuthStore;
+use DWC\PrestaMcp\Security\ToolPermissions;
 
 class Dwcprestamcp extends Module
 {
@@ -38,7 +39,7 @@ class Dwcprestamcp extends Module
     {
         $this->name = 'dwcprestamcp';
         $this->tab = 'administration';
-        $this->version = '2.15.0';
+        $this->version = '2.16.0';
         $this->author = 'DWC';
         $this->need_instance = 0;
         $this->ps_versions_compliancy = ['min' => '8.2.0', 'max' => _PS_VERSION_];
@@ -59,10 +60,17 @@ class Dwcprestamcp extends Module
         );
     }
 
+    public function isUsingNewTranslationSystem(): bool
+    {
+        return true;
+    }
+
     public function install(): bool
     {
         $ok = parent::install()
             && $this->regenerateToken()
+            && Configuration::updateValue(self::URL_TOKEN_KEY, 0)
+            && ToolPermissions::installDefaults()
             && OAuthStore::install()
             && $this->registerHook('actionHtaccessCreate');
         if ($ok) {
@@ -76,32 +84,44 @@ class Dwcprestamcp extends Module
     {
         Configuration::deleteByName(self::TOKEN_KEY);
         Configuration::deleteByName(self::URL_TOKEN_KEY);
-        OAuthStore::uninstall();
+        ToolPermissions::uninstall();
+        $oauthRemoved = OAuthStore::uninstall();
         self::updateRootHtaccess(false);
-        self::clearSessionDir();
+        self::clearCacheDirs();
 
-        return parent::uninstall();
+        return $oauthRemoved && parent::uninstall();
     }
 
-    private static function clearSessionDir(): void
+    public static function clearSessionDir(): void
     {
-        $sessionDir = rtrim((string) _PS_CACHE_DIR_, '/') . '/dwcprestamcp_mcp_sessions';
-        if (!is_dir($sessionDir)) {
+        self::removeFlatDir(rtrim((string) _PS_CACHE_DIR_, '/') . '/dwcprestamcp_mcp_sessions');
+    }
+
+    private static function clearCacheDirs(): void
+    {
+        $cacheBase = rtrim((string) _PS_CACHE_DIR_, '/');
+        self::removeFlatDir($cacheBase . '/dwcprestamcp_mcp_sessions');
+        self::removeFlatDir($cacheBase . '/dwcprestamcp_oauth_rl');
+    }
+
+    private static function removeFlatDir(string $dir): void
+    {
+        if (!is_dir($dir)) {
             return;
         }
-        $entries = @scandir($sessionDir);
+        $entries = @scandir($dir);
         if (is_array($entries)) {
             foreach ($entries as $entry) {
                 if ($entry === '.' || $entry === '..') {
                     continue;
                 }
-                $path = $sessionDir . '/' . $entry;
+                $path = $dir . '/' . $entry;
                 if (is_file($path)) {
                     @unlink($path);
                 }
             }
         }
-        @rmdir($sessionDir);
+        @rmdir($dir);
     }
 
     /**
@@ -195,30 +215,71 @@ class Dwcprestamcp extends Module
         return $this->context->link->getModuleLink($this->name, 'mcp', [], true);
     }
 
+    private function canConfigureModule(): bool
+    {
+        if (method_exists($this, 'getPermission')) {
+            return (bool) $this->getPermission('configure');
+        }
+
+        return true;
+    }
+
     /**
-     * Module configuration page: endpoint URL, token, and a client snippet.
+     * Module configuration page: endpoint URL, token, tool switches, and a client snippet.
      */
     public function getContent(): string
     {
         $output = '';
+        $isPostAction = Tools::isSubmit('submitDwcRegenerateToken')
+            || Tools::isSubmit('submitDwcRevokeOAuth')
+            || Tools::isSubmit('submitDwcUrlToken')
+            || Tools::isSubmit('submitDwcPermissions');
 
-        if (Tools::isSubmit('submitDwcRegenerateToken')) {
-            if ($this->regenerateToken()) {
-                $output .= $this->displayConfirmation($this->trans('A new token has been generated.', [], 'Modules.Dwcprestamcp.Admin'));
-            } else {
-                $output .= $this->displayError($this->trans('Could not generate a new token.', [], 'Modules.Dwcprestamcp.Admin'));
+        if ($isPostAction && !$this->canConfigureModule()) {
+            $output .= $this->displayError($this->trans('You do not have permission to configure this module.', [], 'Admin.Notifications.Error'));
+        } elseif ($isPostAction) {
+            if (Tools::isSubmit('submitDwcRegenerateToken')) {
+                if ($this->regenerateToken()) {
+                    self::clearSessionDir();
+                    if ((int) Tools::getValue('dwc_revoke_all_oauth') === 1) {
+                        OAuthStore::revoke(null);
+                    }
+                    $output .= $this->displayConfirmation($this->trans('A new token has been generated.', [], 'Modules.Dwcprestamcp.Admin'));
+                } else {
+                    $output .= $this->displayError($this->trans('Could not generate a new token.', [], 'Modules.Dwcprestamcp.Admin'));
+                }
             }
-        }
 
-        if (Tools::isSubmit('submitDwcRevokeOAuth')) {
-            $clientId = (string) Tools::getValue('dwc_client_id');
-            OAuthStore::revoke($clientId === '' ? null : $clientId);
-            $output .= $this->displayConfirmation($this->trans('Access revoked.', [], 'Modules.Dwcprestamcp.Admin'));
-        }
+            if (Tools::isSubmit('submitDwcRevokeOAuth')) {
+                $clientId = trim((string) Tools::getValue('dwc_client_id'));
+                OAuthStore::revoke($clientId === '' ? null : $clientId);
+                self::clearSessionDir();
+                $output .= $this->displayConfirmation($this->trans('Access revoked.', [], 'Modules.Dwcprestamcp.Admin'));
+            }
 
-        if (Tools::isSubmit('submitDwcUrlToken')) {
-            Configuration::updateValue(self::URL_TOKEN_KEY, (int) Tools::getValue('dwc_url_token'));
-            $output .= $this->displayConfirmation($this->trans('Settings updated.', [], 'Admin.Notifications.Success'));
+            if (Tools::isSubmit('submitDwcUrlToken')) {
+                Configuration::updateValue(self::URL_TOKEN_KEY, (int) Tools::getValue('dwc_url_token') === 1 ? 1 : 0);
+                $output .= $this->displayConfirmation($this->trans('Settings updated.', [], 'Admin.Notifications.Success'));
+            }
+
+            if (Tools::isSubmit('submitDwcPermissions')) {
+                $enabledSummary = [];
+                foreach (ToolPermissions::ALL_GROUPS as $groupKey) {
+                    $val = (int) Tools::getValue($groupKey) === 1 ? 1 : 0;
+                    Configuration::updateValue($groupKey, $val);
+                    if ($val === 1) {
+                        $enabledSummary[] = $groupKey;
+                    }
+                }
+                self::clearSessionDir();
+                if (class_exists('PrestaShopLogger')) {
+                    PrestaShopLogger::addLog(
+                        '[dwcprestamcp] Updated MCP tool permission switches. Enabled: ' . ($enabledSummary === [] ? 'none (read-only base catalog)' : implode(', ', $enabledSummary)),
+                        1
+                    );
+                }
+                $output .= $this->displayConfirmation($this->trans('Tool permissions updated. Reconnect or refresh tools in your AI client to see changes.', [], 'Modules.Dwcprestamcp.Admin'));
+            }
         }
 
         if (!is_file(__DIR__ . '/vendor/autoload.php')) {
@@ -252,6 +313,17 @@ class Dwcprestamcp extends Module
             ],
         ], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES);
 
+        $permissions = class_exists(ToolPermissions::class) ? ToolPermissions::allStates() : [];
+        $activeRestrictedCount = 0;
+        if (class_exists(ToolPermissions::class)) {
+            foreach ($permissions as $groupKey => $isOn) {
+                if ($isOn) {
+                    $activeRestrictedCount += count(ToolPermissions::toolsForGroup($groupKey));
+                }
+            }
+        }
+        $baseToolCount = class_exists(ToolPermissions::class) ? count(ToolPermissions::BASE_READ_TOOLS) : 17;
+
         $this->context->smarty->assign([
             'dwc_endpoint' => $endpoint,
             'dwc_token' => $token,
@@ -259,6 +331,9 @@ class Dwcprestamcp extends Module
             'dwc_oauth_clients' => is_file(__DIR__ . '/vendor/autoload.php') ? OAuthStore::connectedClients() : [],
             'dwc_url_token_enabled' => (bool) Configuration::get(self::URL_TOKEN_KEY),
             'dwc_endpoint_with_key' => $endpoint . '?key=' . rawurlencode($token),
+            'dwc_permissions' => $permissions,
+            'dwc_base_tool_count' => $baseToolCount,
+            'dwc_active_tool_count' => $baseToolCount + $activeRestrictedCount,
             'dwc_regenerate_action' => AdminController::$currentIndex . '&configure=' . $this->name . '&token=' . Tools::getAdminTokenLite('AdminModules'),
         ]);
 

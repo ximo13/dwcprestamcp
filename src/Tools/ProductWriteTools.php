@@ -281,7 +281,7 @@ class ProductWriteTools
         $updated = 0;
         $failed = [];
         foreach ($rows as $r) {
-            $product = new \Product((int) $r['id_product']);
+            $product = new \Product((int) $r['id_product'], false, null, $idShop);
             if (!\Validate::isLoadedObject($product)) {
                 $failed[] = (int) $r['id_product'];
                 continue;
@@ -348,7 +348,8 @@ class ProductWriteTools
         int $from_quantity = 1,
         bool $tax_included = true
     ): array {
-        $product = new \Product($id_product);
+        [, $idShop] = ProductQueryTools::ctx();
+        $product = new \Product($id_product, false, null, $idShop);
         if (!\Validate::isLoadedObject($product)) {
             return ['success' => false, 'message' => sprintf('Product %d not found.', $id_product)];
         }
@@ -374,7 +375,7 @@ class ProductWriteTools
         $sp = new \SpecificPrice();
         $sp->id_product = $id_product;
         $sp->id_product_attribute = $id_product_attribute;
-        $sp->id_shop = 0;
+        $sp->id_shop = $idShop;
         $sp->id_shop_group = 0;
         $sp->id_currency = 0;
         $sp->id_country = 0;
@@ -425,9 +426,13 @@ class ProductWriteTools
         #[Schema(type: 'integer', minimum: 1)]
         int $id_specific_price
     ): array {
+        [, $idShop] = ProductQueryTools::ctx();
         $sp = new \SpecificPrice($id_specific_price);
         if (!\Validate::isLoadedObject($sp)) {
             return ['success' => false, 'message' => sprintf('Discount %d not found.', $id_specific_price)];
+        }
+        if ((int) $sp->id_shop !== 0 && (int) $sp->id_shop !== $idShop) {
+            return ['success' => false, 'message' => 'This discount belongs to another shop and cannot be deleted here.'];
         }
         if ((int) $sp->id_specific_price_rule > 0) {
             return ['success' => false, 'message' => 'This discount comes from a catalog price rule; change the rule in the back office instead.'];
@@ -481,9 +486,13 @@ class ProductWriteTools
         ?int $from_quantity = null,
         ?bool $tax_included = null
     ): array {
+        [, $idShop] = ProductQueryTools::ctx();
         $sp = new \SpecificPrice($id_specific_price);
         if (!\Validate::isLoadedObject($sp)) {
             return ['success' => false, 'message' => sprintf('Discount %d not found.', $id_specific_price)];
+        }
+        if ((int) $sp->id_shop !== 0 && (int) $sp->id_shop !== $idShop) {
+            return ['success' => false, 'message' => 'This discount belongs to another shop and cannot be edited here.'];
         }
         if ((int) $sp->id_specific_price_rule > 0) {
             return ['success' => false, 'message' => 'This discount comes from a catalog price rule; change the rule in the back office instead.'];
@@ -583,7 +592,7 @@ class ProductWriteTools
 
         $before = (int) \StockAvailable::getQuantityAvailableByProduct($id_product, $id_product_attribute, $idShop);
         // add_movement=false: no employee exists in an API request (see ProductUpdateTool).
-        \StockAvailable::setQuantity($id_product, $id_product_attribute, $quantity, null, false);
+        \StockAvailable::setQuantity($id_product, $id_product_attribute, $quantity, $idShop, false);
 
         return [
             'success' => true,
@@ -642,7 +651,8 @@ class ProductWriteTools
         if ($error !== null) {
             return ['success' => false, 'message' => $error];
         }
-        $product = new \Product($id_product);
+        [$idLang, $idShop] = ProductQueryTools::ctx();
+        $product = new \Product($id_product, false, null, $idShop);
         if (!\Validate::isLoadedObject($product)) {
             return ['success' => false, 'message' => sprintf('Product %d not found.', $id_product)];
         }
@@ -650,7 +660,7 @@ class ProductWriteTools
             return ['success' => false, 'message' => 'The price impact would make the combination price negative.'];
         }
 
-        $combination = new \Combination($id_product_attribute);
+        $combination = new \Combination($id_product_attribute, null, $idShop);
         $changes = [];
         if ($price_impact !== null) {
             $combination->price = $price_impact;
@@ -676,10 +686,8 @@ class ProductWriteTools
                 $changes['default'] = true;
             }
         } catch (\Throwable $e) {
-            return ['success' => false, 'message' => 'Could not save the combination: ' . $e->getMessage()];
+            return ['success' => false, 'message' => 'Could not save the combination.'];
         }
-
-        [$idLang] = ProductQueryTools::ctx();
 
         return [
             'success' => $saved,
@@ -730,7 +738,8 @@ class ProductWriteTools
         int $quantity = 0,
         bool $set_default = false
     ): array {
-        $product = new \Product($id_product);
+        [$idLang, $idShop] = ProductQueryTools::ctx();
+        $product = new \Product($id_product, false, null, $idShop);
         if (!\Validate::isLoadedObject($product)) {
             return ['success' => false, 'message' => sprintf('Product %d not found.', $id_product)];
         }
@@ -789,7 +798,6 @@ class ProductWriteTools
             return ['success' => false, 'message' => 'The product\'s combinations use other attribute groups; use one attribute of each of the same groups (see dwc_get_product_stock).'];
         }
 
-        [$idLang, $idShop] = ProductQueryTools::ctx();
         $firstCombination = $existing === [];
         $baseStockBefore = $firstCombination ? (int) \StockAvailable::getQuantityAvailableByProduct($id_product, 0, $idShop) : null;
 
@@ -797,7 +805,7 @@ class ProductWriteTools
             \Configuration::updateGlobalValue('PS_COMBINATION_FEATURE_ACTIVE', 1);
         }
 
-        $combination = new \Combination();
+        $combination = new \Combination(null, null, $idShop);
         $combination->id_product = $id_product;
         $combination->price = $price_impact;
         $combination->weight = $weight_impact;
@@ -817,9 +825,9 @@ class ProductWriteTools
                 $product->setDefaultAttribute((int) $combination->id);
             }
             // add_movement=false: no employee exists in an API request (see ProductUpdateTool).
-            \StockAvailable::setQuantity($id_product, (int) $combination->id, $quantity, null, false);
+            \StockAvailable::setQuantity($id_product, (int) $combination->id, $quantity, $idShop, false);
         } catch (\Throwable $e) {
-            return ['success' => false, 'message' => 'Could not create the combination: ' . $e->getMessage()];
+            return ['success' => false, 'message' => 'Could not create the combination.'];
         }
 
         $out = [
@@ -868,7 +876,8 @@ class ProductWriteTools
         #[Schema(type: 'integer', minimum: 1)]
         ?int $id_category_default = null
     ): array {
-        $product = new \Product($id_product);
+        [, $idShop] = ProductQueryTools::ctx();
+        $product = new \Product($id_product, false, null, $idShop);
         if (!\Validate::isLoadedObject($product)) {
             return ['success' => false, 'message' => sprintf('Product %d not found.', $id_product)];
         }
@@ -949,7 +958,8 @@ class ProductWriteTools
         #[Schema(type: 'integer', minimum: 0)]
         int $id_manufacturer
     ): array {
-        $product = new \Product($id_product);
+        [, $idShop] = ProductQueryTools::ctx();
+        $product = new \Product($id_product, false, null, $idShop);
         if (!\Validate::isLoadedObject($product)) {
             return ['success' => false, 'message' => sprintf('Product %d not found.', $id_product)];
         }
@@ -1023,7 +1033,8 @@ class ProductWriteTools
         #[Schema(type: 'string', maxLength: 5)]
         ?string $language = null
     ): array {
-        if (!\Validate::isLoadedObject(new \Product($id_product))) {
+        [, $idShop] = ProductQueryTools::ctx();
+        if (!\Validate::isLoadedObject(new \Product($id_product, false, null, $idShop))) {
             return ['success' => false, 'message' => sprintf('Product %d not found.', $id_product)];
         }
         $set = $set ?? [];
@@ -1135,7 +1146,7 @@ class ProductWriteTools
         // Features change prices under catalog price rules and must show up in search.
         \SpecificPriceRule::applyAllRules([$id_product]);
         $db->update('product', ['indexed' => 0, 'date_upd' => date('Y-m-d H:i:s')], 'id_product = ' . $id_product);
-        $db->update('product_shop', ['indexed' => 0, 'date_upd' => date('Y-m-d H:i:s')], 'id_product = ' . $id_product);
+        $db->update('product_shop', ['indexed' => 0, 'date_upd' => date('Y-m-d H:i:s')], 'id_product = ' . $id_product . ' AND id_shop = ' . $idShop);
 
         return [
             'success' => true,
@@ -1188,7 +1199,8 @@ class ProductWriteTools
         #[Schema(type: 'string', maxLength: 5)]
         ?string $language = null
     ): array {
-        if (!\Validate::isLoadedObject(new \Product($id_product))) {
+        [, $idShop] = ProductQueryTools::ctx();
+        if (!\Validate::isLoadedObject(new \Product($id_product, false, null, $idShop))) {
             return ['success' => false, 'message' => sprintf('Product %d not found.', $id_product)];
         }
         $legends = $legends ?? [];
@@ -1253,9 +1265,9 @@ class ProductWriteTools
         if ($cover !== null) {
             // image_shop has a unique (id_product, id_shop, cover) key: non-covers must be NULL, not 0.
             $db->execute('UPDATE `' . _DB_PREFIX_ . 'image` SET cover = NULL WHERE id_product = ' . $id_product);
-            $db->execute('UPDATE `' . _DB_PREFIX_ . 'image_shop` SET cover = NULL WHERE id_product = ' . $id_product);
+            $db->execute('UPDATE `' . _DB_PREFIX_ . 'image_shop` SET cover = NULL WHERE id_product = ' . $id_product . ' AND id_shop = ' . $idShop);
             $db->execute('UPDATE `' . _DB_PREFIX_ . 'image` SET cover = 1 WHERE id_image = ' . $cover);
-            $db->execute('UPDATE `' . _DB_PREFIX_ . 'image_shop` SET cover = 1 WHERE id_image = ' . $cover);
+            $db->execute('UPDATE `' . _DB_PREFIX_ . 'image_shop` SET cover = 1 WHERE id_image = ' . $cover . ' AND id_shop = ' . $idShop);
         }
 
         ksort($texts);
@@ -1299,7 +1311,8 @@ class ProductWriteTools
         #[Schema(type: 'string', maxLength: 5)]
         ?string $language = null
     ): array {
-        if (!\Validate::isLoadedObject(new \Product($id_product))) {
+        [, $idShop] = ProductQueryTools::ctx();
+        if (!\Validate::isLoadedObject(new \Product($id_product, false, null, $idShop))) {
             return ['success' => false, 'message' => sprintf('Product %d not found.', $id_product)];
         }
         if ($replace !== null && ($add !== null || $remove !== null)) {

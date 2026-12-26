@@ -61,3 +61,6 @@ jobs:
 
       - name: Module tools boundary checks
         run: php tests/module-tools.php
+
+      - name: Permissions and security checks
+        run: php tests/permissions-and-security.php

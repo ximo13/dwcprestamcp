@@ -179,18 +179,26 @@ employee permission. Success returns `available: true`, `shop_id` and `report`;
 missing/disabled/incompatible modules or failures return `available: false` and
 a message. Reconnect or refresh the MCP client's tools after deploying.
 
-## Security
+## Security & Permission Switches
 
 - Access is protected by a **Bearer token** (regenerate it anytime from the
-  config page). Keep it secret — anyone with it can call your tools.
+  config page). Keep it secret — anyone with it can call your enabled tools.
+- **Least-privilege permission switches (disabled by default):** only the 17
+  base catalog read-only tools are exposed out of the box. In the module's
+  **Permissions & Privacy** tab you can independently enable:
+  - **Private queries (read-only):**
+    1. *Customers & personal data (GDPR)* (`dwc_get_customers`, `dwc_get_abandoned_carts`)
+    2. *Orders, revenue & wholesale costs* (`dwc_get_orders_by_status`, `dwc_get_sales_by_date_range`, `dwc_get_top_selling_products`, plus `wholesale_price` and `supplier` in `dwc_get_product_details`)
+    3. *System, modules & internal reports* (`dwc_list_modules`, `dwc_get_module_info`, `dwc_get_module_config`, `dwc_get_seo_report`, `dwc_get_geoip_security_report`, plus PHP/PrestaShop versions in `dwc_get_store_info`)
+  - **Modification tools (live store write access):**
+    4. *Catalog content, SEO & taxonomy* (descriptions with HTML sanitization, SEO meta, image alt/cover, tags, brand, categories, features)
+    5. *Prices, stock, combinations, discounts & bulk edits* (product fields, stock, combinations, specific prices, and two-step `confirm=true` bulk updates)
+    6. *Installed module settings* (`dwc_update_module_config`, restricted strictly to the target module's own non-sensitive keys with two-step preview)
+- Disabled tools are completely excluded from `tools/list` and blocked from `tools/call`.
+- Endpoints (`mcp.php`, `oauth.php`, front controller, STDIO) automatically refuse requests if the module is disabled in PrestaShop.
 - The HTTP endpoint enforces **DNS-rebinding protection** (host allowlist from
   your shop's configured domains) and CORS.
 - Always serve it over **HTTPS** in production.
-- Most bundled tools are **read-only**. The **write** tools (marked above)
-  modify live store data and are flagged with `destructiveHint`, so clients
-  ask for confirmation. `dwc_bulk_update_prices` and `dwc_bulk_set_products_active` additionally enforce a
-  server-side preview: nothing changes until it is called with `confirm=true`.
-  Add new write tools deliberately (see [CONTRIBUTING.md](CONTRIBUTING.md)).
 
 ## Architecture
 

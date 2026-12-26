@@ -74,10 +74,11 @@
                     <li><a href="#dwc-sec-config-req">1.1 Requisitos</a></li>
                     <li><a href="#dwc-sec-config-install">1.2 Instalación</a></li>
                     <li><a href="#dwc-sec-config-page">1.3 Página de configuración</a></li>
-                    <li><a href="#dwc-sec-config-client">1.4 Conectar un cliente de IA</a></li>
-                    <li><a href="#dwc-sec-config-verify">1.5 Verificar que funciona</a></li>
-                    <li><a href="#dwc-sec-config-security">1.6 Seguridad</a></li>
-                    <li><a href="#dwc-sec-config-troubleshoot">1.7 Resolución de problemas</a></li>
+                    <li><a href="#dwc-sec-config-permissions">1.4 Permisos y privacidad (interruptores)</a></li>
+                    <li><a href="#dwc-sec-config-client">1.5 Conectar un cliente de IA</a></li>
+                    <li><a href="#dwc-sec-config-verify">1.6 Verificar que funciona</a></li>
+                    <li><a href="#dwc-sec-config-security">1.7 Seguridad</a></li>
+                    <li><a href="#dwc-sec-config-troubleshoot">1.8 Resolución de problemas</a></li>
                 </ol>
             </li>
             <li>
@@ -160,7 +161,7 @@
                 de IA (Claude, ChatGPT, Gemini, MCP Inspector) mediante su propio endpoint
                 HTTP autenticado por token. No depende de <code>ps_mcp_server</code>.
             </p>
-            <p><strong>Módulo:</strong> dwcprestamcp &middot; <strong>Versión:</strong> 2.15.0 &middot; <strong>Licencia:</strong> MIT</p>
+            <p><strong>Módulo:</strong> dwcprestamcp &middot; <strong>Versión:</strong> 2.16.0 &middot; <strong>Licencia:</strong> MIT</p>
             <p>
                 Este manual está pensado para crecer: primero la configuración, después una
                 sección por cada herramienta con <strong>ejemplos de uso</strong>. Cuando
@@ -228,14 +229,68 @@ composer install --no-dev</code></pre>
                     El botón <strong>Regenerar token</strong> crea uno nuevo y el anterior
                     deja de funcionar de inmediato: úsalo si el token se ha filtrado o de forma
                     periódica por higiene de seguridad. Los clientes configurados con el token
-                    (cabecera o URL) tendrán que actualizarlo; las aplicaciones conectadas por
-                    OAuth <strong>siguen conectadas</strong> (para quitarlas usa <strong>Revocar</strong>).
+                    (cabecera o URL) tendrán que actualizarlo; si hay aplicaciones conectadas por
+                    OAuth, puedes marcar la casilla <strong>Revocar también todas las conexiones OAuth activas</strong>
+                    para desconectarlas en el mismo paso (o usar <strong>Revocar</strong> una a una).
                 </p>
             </div>
 
             <!-- 1.4 -->
+            <div id="dwc-sec-config-permissions">
+                <h5>1.4 Permisos y privacidad (interruptores)</h5>
+                <p>
+                    Por seguridad (principio de mínimo privilegio), al instalar o actualizar el módulo
+                    <strong>solo quedan activas las 17 herramientas base de solo lectura del catálogo</strong>
+                    (búsqueda, filtros, stock, categorías, marcas, atributos, características y auditoría).
+                    Tanto las <strong>consultas más privadas</strong> como las <strong>herramientas de modificación</strong>
+                    vienen <strong>desactivadas por defecto</strong> y se controlan desde la pestaña
+                    <strong>Permisos y privacidad</strong> mediante 6 interruptores independientes:
+                </p>
+                <table class="table table-bordered">
+                    <thead>
+                        <tr><th>Bloque</th><th>Tipo</th><th>Qué habilita</th></tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td><strong>Clientes y datos personales (RGPD)</strong></td>
+                            <td><span class="label label-read">privada</span></td>
+                            <td>Consultar clientes registrados (nombres, emails, boletín) y carritos abandonados (<code>dwc_get_customers</code>, <code>dwc_get_abandoned_carts</code>).</td>
+                        </tr>
+                        <tr>
+                            <td><strong>Pedidos, facturación y precios de coste</strong></td>
+                            <td><span class="label label-read">privada</span></td>
+                            <td>Consultar pedidos, ingresos por fechas y más vendidos, además de mostrar el <strong>precio de coste mayorista</strong> y el <strong>proveedor</strong> en la ficha de producto.</td>
+                        </tr>
+                        <tr>
+                            <td><strong>Sistema, módulos e informes internos</strong></td>
+                            <td><span class="label label-read">privada</span></td>
+                            <td>Listar módulos instalados, hooks, configuración no sensible, informes de <strong>DWC SEO</strong> y <strong>GeoIP Security</strong>, y las versiones exactas de PHP y PrestaShop en <code>dwc_get_store_info</code>.</td>
+                        </tr>
+                        <tr>
+                            <td><strong>Contenido de catálogo, SEO y clasificación</strong></td>
+                            <td><span class="label label-write">modifica</span></td>
+                            <td>Actualizar descripciones (HTML saneado), metas SEO, textos alt/portada de imágenes, etiquetas, marca, categorías y características.</td>
+                        </tr>
+                        <tr>
+                            <td><strong>Precios, stock, combinaciones, descuentos y masivos</strong></td>
+                            <td><span class="label label-write">modifica</span></td>
+                            <td>Actualizar productos, stock, combinaciones, descuentos y cambios masivos de precio o estado (con vista previa obligatoria).</td>
+                        </tr>
+                        <tr>
+                            <td><strong>Configuración de módulos instalados</strong></td>
+                            <td><span class="label label-write">modifica</span></td>
+                            <td>Modificar claves no sensibles de <code>ps_configuration</code> pertenecientes estrictamente al módulo indicado (vista previa obligatoria; pasarelas de pago, secretos y ajustes del core bloqueados).</td>
+                        </tr>
+                    </tbody>
+                </table>
+                <div class="alert alert-info">
+                    Cuando un interruptor está desactivado, sus herramientas <strong>ni aparecen en la lista de herramientas del cliente de IA ni pueden ejecutarse</strong>. Tras guardar cambios en los permisos, reconecta o actualiza las herramientas en tu cliente de IA para reflejarlos.
+                </div>
+            </div>
+
+            <!-- 1.5 -->
             <div id="dwc-sec-config-client">
-                <h5>1.4 Conectar un cliente de IA</h5>
+                <h5>1.5 Conectar un cliente de IA</h5>
                 <p>Hay tres formas de conectar. Usa la que ofrezca tu cliente de IA:</p>
                 <table class="table table-bordered">
                     <thead><tr><th>Forma</th><th>Para qué clientes</th></tr></thead>
@@ -292,9 +347,9 @@ composer install --no-dev</code></pre>
 }</code></pre>
             </div>
 
-            <!-- 1.5 -->
+            <!-- 1.6 -->
             <div id="dwc-sec-config-verify">
-                <h5>1.5 Verificar que funciona</h5>
+                <h5>1.6 Verificar que funciona</h5>
                 <ol>
                     <li>Guarda la configuración en tu cliente MCP.</li>
                     <li>Reinicia/reconecta el cliente para que descubra las herramientas.</li>
@@ -302,34 +357,38 @@ composer install --no-dev</code></pre>
                 </ol>
                 <pre><code>{
     "shop_name": "My Shop",
-    "prestashop_version": "9.x.x",
-    "php_version": "8.x.x",
-    "default_language": "xx",
-    "default_currency": "XXX"
+    "default_language": "es",
+    "default_currency": "EUR",
+    "languages": "es, en"
 }</code></pre>
-            </div>
-
-            <!-- 1.6 -->
-            <div id="dwc-sec-config-security">
-                <h5>1.6 Seguridad</h5>
-                <ul>
-                    <li><strong>Token Bearer</strong> comparado con <code>hash_equals</code>. Sin token válido &rarr; <strong>401 Unauthorized</strong>.</li>
-                    <li><strong>OAuth 2.1:</strong> cada aplicación se autoriza con el token del módulo en una página de la tienda (no se usan contraseñas de empleados). Código de un solo uso con PKCE, tokens de acceso de 1 hora y de renovación de 90 días que cambian en cada uso, guardados solo como hash. Se pueden revocar desde la configuración.</li>
-                    <li><strong>Token en la URL:</strong> desactivado por defecto.</li>
-                    <li><strong>HTTPS siempre en producción.</strong></li>
-                    <li><strong>Anti DNS-rebinding:</strong> lista blanca de hosts (<code>localhost</code>, <code>127.0.0.1</code>, <code>[::1]</code>, <code>PS_SHOP_DOMAIN</code>, <code>PS_SHOP_DOMAIN_SSL</code>).</li>
-                    <li><strong>CORS</strong> mediante middleware.</li>
-                    <li><strong>.htaccess propio:</strong> bloquea todos los <code>.php</code> del módulo salvo <code>mcp.php</code> y <code>oauth.php</code>, sin tocar el WAF del hosting (si lo bloquea, pide al hosting que excluya esos dos archivos).</li>
-                    <li><strong>.htaccess raíz:</strong> si la tienda está en la raíz del dominio, el módulo añade al principio unas reglas marcadas con <code>~~dwcprestamcp-oauth~~</code> para servir <code>/.well-known/</code> (descubrimiento OAuth). PrestaShop las conserva al regenerar el archivo y se quitan al desinstalar.</li>
-                </ul>
+                <p class="text-muted">Nota: los campos <code>prestashop_version</code> y <code>php_version</code> solo se incluyen si activas el interruptor <em>Sistema, módulos e informes internos</em>.</p>
             </div>
 
             <!-- 1.7 -->
+            <div id="dwc-sec-config-security">
+                <h5>1.7 Seguridad</h5>
+                <ul>
+                    <li><strong>Principio de mínimo privilegio:</strong> las consultas privadas (clientes, ingresos/costes, sistema) y todas las herramientas de modificación vienen desactivadas por defecto en la pestaña <strong>Permisos y privacidad</strong>.</li>
+                    <li><strong>Bloqueo si el módulo está desactivado:</strong> si desactivas <code>dwcprestamcp</code> en el Gestor de módulos, tanto <code>mcp.php</code> como <code>oauth.php</code> y STDIO rechazan cualquier petición al instante (HTTP 503).</li>
+                    <li><strong>Token Bearer</strong> comparado con <code>hash_equals</code>. Sin token válido &rarr; <strong>401 Unauthorized</strong>.</li>
+                    <li><strong>OAuth 2.1 endurecido:</strong> cada aplicación se autoriza con el token del módulo en una página protegida contra CSRF (HMAC-SHA256) y límite de intentos fallidos por IP (5 fallos / 15 min), código de un solo uso con PKCE S256, tokens guardados solo como hash SHA-256, límite de registros dinámicos por hora y fijación de IPv4 contra SSRF.</li>
+                    <li><strong>Saneamiento HTML y aislamiento de configuración:</strong> las descripciones se validan con <code>Validate::isCleanHtml()</code> y se purifican con HTMLPurifier; <code>dwc_update_module_config</code> solo permite modificar claves existentes pertenecientes al prefijo del módulo indicado, bloqueando pasarelas de pago, secretos y claves del core.</li>
+                    <li><strong>Aislamiento multitienda y permisos de Back Office:</strong> las lecturas y escrituras respetan el <code>id_shop</code> de la conexión, y la configuración del módulo exige permiso de configuración del empleado.</li>
+                    <li><strong>Token en la URL:</strong> desactivado por defecto.</li>
+                    <li><strong>HTTPS siempre en producción.</strong></li>
+                    <li><strong>Anti DNS-rebinding y CORS:</strong> lista blanca de hosts (<code>localhost</code>, <code>127.0.0.1</code>, <code>[::1]</code>, <code>PS_SHOP_DOMAIN</code>, <code>PS_SHOP_DOMAIN_SSL</code>) y cabeceras CORS mediante middleware.</li>
+                    <li><strong>.htaccess propio y raíz:</strong> bloquea todos los <code>.php</code> del módulo salvo <code>mcp.php</code> y <code>oauth.php</code>, y añade las reglas <code>~~dwcprestamcp-oauth~~</code> en el <code>.htaccess</code> raíz para <code>/.well-known/</code>.</li>
+                </ul>
+            </div>
+
+            <!-- 1.8 -->
             <div id="dwc-sec-config-troubleshoot">
-                <h5>1.7 Resolución de problemas</h5>
+                <h5>1.8 Resolución de problemas</h5>
                 <table class="table table-bordered">
                     <thead><tr><th>Síntoma</th><th>Causa</th><th>Solución</th></tr></thead>
                     <tbody>
+                        <tr><td>No aparecen herramientas de clientes, pedidos, módulos o escritura</td><td>Interruptor desactivado por defecto en <strong>Permisos y privacidad</strong></td><td>Activa los bloques que necesites en <em>Permisos y privacidad</em>, guarda y reconecta o refresca el cliente de IA</td></tr>
+                        <tr><td>503 Service Unavailable</td><td>El módulo <code>dwcprestamcp</code> está desactivado en la tienda</td><td>Actívalo desde <em>Módulos &rarr; Gestor de módulos</em></td></tr>
                         <tr><td>401 Unauthorized</td><td>Token mal copiado o regenerado</td><td>Copia de nuevo el token; revisa <code>Authorization: Bearer ...</code></td></tr>
                         <tr><td>500 "MCP dependencies are not installed"</td><td>Falta <code>vendor/autoload.php</code></td><td><code>composer install --no-dev</code> en el módulo</td></tr>
                         <tr><td>Error 500 en todo <code>modules/dwcprestamcp/</code>, incluso <code>logo.png</code></td><td>El hosting rechaza alguna orden del <code>.htaccess</code> del módulo</td><td>Actualiza a 2.13.1 o posterior; si sigue, el <code>error.log</code> de Apache indica la línea</td></tr>
@@ -357,6 +416,9 @@ composer install --no-dev</code></pre>
                 <span class="label label-read">consulta</span> solo lee datos, no cambia nada. &nbsp;
                 <span class="label label-write">modifica</span> cambia datos reales de la tienda.
             </p>
+            <div class="alert alert-info">
+                <strong>Recuerda:</strong> las consultas privadas (clientes, pedidos/ventas, módulos e informes SEO/GeoIP) y todas las acciones marcadas como <span class="label label-write">modifica</span> deben habilitarse primero en la pestaña <strong>Permisos y privacidad</strong>.
+            </div>
 
             <!-- ==================== Categoría: Tienda ==================== -->
             <h5 id="dwc-cat-tienda" style="margin-top: 25px; color: #25b9d7; text-transform: uppercase; letter-spacing: 1px; font-size: 12px;">

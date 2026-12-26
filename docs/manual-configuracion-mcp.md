@@ -8,7 +8,7 @@ tienda desde un cliente de IA (Claude, ChatGPT, Gemini, MCP Inspector).
 > propio endpoint HTTP autenticado por token y **no** depende de
 > `ps_mcp_server`, `ps_accounts` ni `ps_eventbus`.
 
-Módulo: `dwcprestamcp` · Versión: **2.3.0** · Autor: DWC · Licencia: MIT
+Módulo: `dwcprestamcp` · Versión: **2.16.0** · Autor: DWC · Licencia: MIT
 
 ---
 
@@ -101,9 +101,31 @@ Debajo hay dos apartados más:
 
 En la misma página, el botón **Regenerar token** crea uno nuevo. **El token
 anterior deja de funcionar de inmediato**, así que después tendrás que
-actualizarlo en los clientes que lo usan (cabecera o URL). Las aplicaciones
-conectadas por **OAuth siguen conectadas**; para quitarlas usa **Revocar**.
-Úsalo si el token se ha filtrado o de forma periódica por higiene de seguridad.
+actualizarlo en los clientes que lo usan (cabecera o URL). Si existen
+aplicaciones conectadas por **OAuth**, puedes dejar marcada la casilla
+**Revocar también todas las conexiones OAuth activas** para desconectarlas en
+el mismo paso, o revocarlas individualmente con **Revocar**. Úsalo si el token
+se ha filtrado o de forma periódica por higiene de seguridad.
+
+### 3.1. Permisos y privacidad (interruptores de herramientas)
+
+Por principio de mínimo privilegio, al instalar o actualizar a la versión
+**2.16.0** solo quedan expuestas las **17 herramientas base de solo lectura del
+catálogo**. En la pestaña **Permisos y privacidad** dispones de **6 interruptores**
+(todos **desactivados por defecto**):
+
+| Bloque | Clave de configuración | Tipo | Qué habilita |
+|---|---|---|---|
+| **Clientes y datos personales (RGPD)** | `DWCPRESTAMCP_PRIV_CUSTOMERS` | Privada | `dwc_get_customers`, `dwc_get_abandoned_carts` |
+| **Pedidos, facturación y precios de coste** | `DWCPRESTAMCP_PRIV_SALES` | Privada | `dwc_get_orders_by_status`, `dwc_get_sales_by_date_range`, `dwc_get_top_selling_products` + `wholesale_price` y `supplier` en `dwc_get_product_details` |
+| **Sistema, módulos e informes internos** | `DWCPRESTAMCP_PRIV_SYSTEM` | Privada | `dwc_list_modules`, `dwc_get_module_info`, `dwc_get_module_config`, `dwc_get_seo_report`, `dwc_get_geoip_security_report` + versiones PHP/PS en `dwc_get_store_info` |
+| **Contenido de catálogo, SEO y clasificación** | `DWCPRESTAMCP_WRITE_CONTENT` | Escritura | `dwc_update_product_description`, `dwc_update_product_meta`, `dwc_update_product_images`, `dwc_update_product_tags`, `dwc_update_product_categories`, `dwc_set_product_brand`, `dwc_update_product_features` |
+| **Precios, stock, combinaciones, descuentos y masivos** | `DWCPRESTAMCP_WRITE_CATALOG` | Escritura | `dwc_update_product`, combinaciones, descuentos, `dwc_bulk_update_prices`, `dwc_bulk_set_products_active` |
+| **Configuración de módulos instalados** | `DWCPRESTAMCP_WRITE_MODULES` | Escritura | `dwc_update_module_config` |
+
+Las herramientas cuyo interruptor esté desactivado **no aparecen en `tools/list`
+ni pueden invocarse por `tools/call`**. Tras guardar cambios, reconecta o
+actualiza la lista de herramientas en tu cliente de IA.
 
 ---
 
@@ -190,12 +212,14 @@ tienda, y sirve el protocolo MCP por entrada/salida estándar.
    ```json
    {
        "shop_name": "My Shop",
-       "prestashop_version": "9.x.x",
-       "php_version": "8.x.x",
-       "default_language": "xx",
-       "default_currency": "XXX"
+       "default_language": "es",
+       "default_currency": "EUR",
+       "languages": "es, en"
    }
    ```
+
+   *(Los campos `prestashop_version` y `php_version` solo se muestran si está
+   activado el interruptor **Sistema, módulos e informes internos**.)*
 
 Si ves esos datos, el endpoint, el token y las herramientas están operativos.
 
@@ -203,14 +227,31 @@ Si ves esos datos, el endpoint, el token y las herramientas están operativos.
 
 ## 6. Seguridad
 
+- **Interruptores de mínimo privilegio.** Solo las 17 consultas públicas de
+  catálogo están activas por defecto. Las consultas privadas (clientes/RGPD,
+  ventas/costes, sistema/módulos) y todas las herramientas de escritura están
+  desactivadas hasta que el administrador las habilite en **Permisos y privacidad**.
+- **Bloqueo automático si el módulo está desactivado.** Si desactivas
+  `dwcprestamcp` en el Back Office, `mcp.php`, `oauth.php`, el front controller
+  y `bin/mcp-stdio.php` rechazan inmediatamente las peticiones (`503 Service Unavailable`).
 - **Token Bearer.** Toda petición debe llevar `Authorization: Bearer <token>`.
   El módulo compara con `hash_equals()` (comparación en tiempo constante). Sin
   token válido responde **401 Unauthorized**.
-- **OAuth 2.1.** Cada aplicación se autoriza pegando el token del módulo en
-  una página de la tienda (no se usan contraseñas de empleados). Código de un
-  solo uso con PKCE S256, tokens de acceso de 1 hora y de renovación de 90 días
-  que rotan en cada uso, guardados solo como hash SHA-256. Revocables desde la
-  configuración.
+- **OAuth 2.1 endurecido.** Cada aplicación se autoriza pegando el token del
+  módulo en una página de la tienda protegida contra CSRF (HMAC-SHA256) y
+  bloqueo temporal tras 5 intentos fallidos por IP en 15 minutos (`429`).
+  Código de un solo uso con PKCE S256, tokens de acceso de 1 hora y de
+  renovación de 90 días que rotan en cada uso, guardados solo como hash SHA-256.
+  El endpoint `/register` limita a 30 registros dinámicos por hora y las
+  descargas CIMD fijan IPv4 pública (en cURL y en streams SSL) contra SSRF.
+- **Saneamiento HTML/XSS y aislamiento de módulos.** `dwc_update_product_description`
+  valida con `Validate::isCleanHtml()` y purifica con `Tools::purifyHTML()`.
+  `dwc_update_module_config` exige vista previa previa, bloquea pasarelas de
+  pago, secretos y ajustes del core, y valida que cada clave pertenezca
+  estrictamente al prefijo del módulo objetivo.
+- **Aislamiento multitienda y permisos de Back Office.** Las operaciones
+  respetan el `id_shop` de la conexión y el panel de configuración exige
+  permiso `configure` del empleado.
 - **Token en la URL** (`?key=`): desactivado por defecto.
 - **HTTPS siempre en producción.** El token viaja en claro dentro de la
   cabecera.
@@ -236,6 +277,8 @@ Si ves esos datos, el endpoint, el token y las herramientas están operativos.
 
 | Síntoma | Causa probable | Solución |
 |---|---|---|
+| **No aparecen herramientas privadas o de escritura en el cliente de IA** | Los 6 interruptores vienen desactivados por defecto | Activa los bloques deseados en *Permisos y privacidad*, guarda y reconecta/refresca el cliente de IA |
+| **503 Service Unavailable** | El módulo `dwcprestamcp` está desactivado | Actívalo desde *Módulos → Gestor de módulos* |
 | **401 Unauthorized** | Token ausente, mal copiado o regenerado | Copia de nuevo el token desde la página de configuración; revisa la cabecera `Authorization: Bearer ...` |
 | **Error 500 "MCP dependencies are not installed"** | Falta `vendor/autoload.php` | Ejecuta `composer install --no-dev` dentro de `modules/dwcprestamcp`, o instala el ZIP con `vendor/` incluido |
 | **Error 500 en todo lo que hay bajo `modules/dwcprestamcp/`** (incluso `logo.png`) | El hosting rechaza alguna orden del `.htaccess` del módulo | Actualiza a 2.13.1 o posterior; si sigue, mira el `error.log` de Apache, que indica la línea rechazada |
@@ -294,9 +337,15 @@ Si ves esos datos, el endpoint, el token y las herramientas están operativos.
 | Pedidos y ventas | `dwc_get_sales_by_date_range` | solo lectura | Facturación, número de pedidos y ticket medio de un periodo. |
 | Pedidos y ventas | `dwc_get_top_selling_products` | solo lectura | Productos más vendidos (por unidades) en un periodo. |
 | Pedidos y ventas | `dwc_get_abandoned_carts` | solo lectura | Carritos con productos que no llegaron a pedido, en los últimos N días. |
-| Clientes | `dwc_get_customers` | solo lectura | Busca clientes por email o lista los más recientes. |
+| Clientes | `dwc_get_customers` | solo lectura (privada) | Busca clientes por email o lista los más recientes. Requiere interruptor *Clientes y datos personales*. |
+| Sistema e informes | `dwc_get_seo_report` | solo lectura (privada) | Informe SEO de `dwcseo` (salud de catálogo, oportunidades, métricas en caché de Search Console y GA4). Requiere interruptor *Sistema, módulos e informes internos*. |
+| Sistema e informes | `dwc_get_geoip_security_report` | solo lectura (privada) | Configuración y estadísticas de tráfico de `dwcgeoipsecurity` (países, bots, eventos recientes, sin IPs ni secretos). Requiere interruptor *Sistema, módulos e informes internos*. |
+| Sistema e informes | `dwc_list_modules` | solo lectura (privada) | Lista los módulos instalados en la tienda actual con versión y estado. Requiere interruptor *Sistema, módulos e informes internos*. |
+| Sistema e informes | `dwc_get_module_info` | solo lectura (privada) | Metadatos, compatibilidad y hooks registrados de un módulo instalado. Requiere interruptor *Sistema, módulos e informes internos*. |
+| Sistema e informes | `dwc_get_module_config` | solo lectura (privada) | Claves no sensibles de `ps_configuration` de un módulo (redacta secretos y bloquea pasarelas). Requiere interruptor *Sistema, módulos e informes internos*. |
+| Sistema e informes | `dwc_update_module_config` | **escritura** | Actualiza claves existentes no sensibles del prefijo de un módulo (vista previa previa; aplica solo con `confirm=true`). Requiere interruptor *Configuración de módulos instalados*. |
 
-Las herramientas de **escritura** modifican datos reales de la tienda; el asistente debe pedir confirmación antes de usarlas.
+Las herramientas de **escritura** y las **consultas privadas** vienen desactivadas por defecto (ver §3.1). Las herramientas de escritura modifican datos reales de la tienda; el asistente debe pedir confirmación antes de usarlas.
 
 > El uso de cada herramienta, con frases de ejemplo, se explica en la pestaña
 > **Manual** de la página de configuración del módulo.

@@ -81,6 +81,20 @@ class OAuthStore
     }
 
     /**
+     * Count dynamic client registrations created within the last $seconds
+     * seconds, used to rate-limit unauthenticated /register flooding.
+     */
+    public static function recentClientRegistrationsCount(int $seconds = 3600): int
+    {
+        $seconds = max(60, $seconds);
+
+        return (int) \Db::getInstance()->getValue(
+            'SELECT COUNT(*) FROM `' . _DB_PREFIX_ . 'dwcmcp_oauth_client`
+             WHERE date_add >= (NOW() - INTERVAL ' . $seconds . ' SECOND)'
+        );
+    }
+
+    /**
      * @param string[] $redirectUris
      */
     public static function registerClient(string $name, array $redirectUris): string

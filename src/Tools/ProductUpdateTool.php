@@ -118,7 +118,8 @@ class ProductUpdateTool
         #[Schema(type: 'string', maxLength: 5)]
         ?string $language = null
     ): array {
-        $product = new \Product((int) $id_product);
+        [, $idShop] = ProductQueryTools::ctx();
+        $product = new \Product((int) $id_product, false, null, $idShop);
         if (!\Validate::isLoadedObject($product)) {
             return [
                 'success' => false,
@@ -144,8 +145,12 @@ class ProductUpdateTool
         }
 
         if ($reference !== null) {
-            $product->reference = $reference;
-            $changes['reference'] = $reference;
+            $trimmedRef = trim($reference);
+            if ($trimmedRef !== '' && !\Validate::isReference($trimmedRef)) {
+                return ['success' => false, 'message' => 'Invalid reference.'];
+            }
+            $product->reference = $trimmedRef;
+            $changes['reference'] = $trimmedRef;
         }
 
         if ($weight !== null) {
@@ -277,20 +282,24 @@ class ProductUpdateTool
 
         $productSaved = true;
         if ($changes !== []) {
-            $productSaved = (bool) $product->save();
+            try {
+                $productSaved = (bool) $product->save();
+            } catch (\Throwable $e) {
+                $productSaved = false;
+            }
         }
 
         if ($stockRequested && $productSaved) {
             // add_movement=false: no logged-in employee exists in an API request,
             // and StockMvt logging requires one. We set the absolute quantity
             // without writing a stock-movement audit row.
-            \StockAvailable::setQuantity((int) $id_product, 0, (int) $quantity, null, false);
+            \StockAvailable::setQuantity((int) $id_product, 0, (int) $quantity, $idShop, false);
             $changes['quantity'] = (int) $quantity;
         }
 
         if ($out_of_stock !== null && $productSaved) {
             // Stored in stock_available too, like the quantity.
-            \StockAvailable::setProductOutOfStock((int) $id_product, $out_of_stock);
+            \StockAvailable::setProductOutOfStock((int) $id_product, $out_of_stock, $idShop);
             $changes['out_of_stock'] = $out_of_stock;
         }
 

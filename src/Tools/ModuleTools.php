@@ -54,6 +54,19 @@ class ModuleTools
         'IBAN',
         'SWIFT',
         'BIC',
+        'PS_CHECKOUT',
+        'KLARNA',
+        'ADYEN',
+        'MOLLIE',
+        'BRAINTREE',
+        'SEQURA',
+        'MERCADOPAGO',
+        'BANKWIRE',
+        'WIREPAYMENT',
+        'SMTP',
+        'CIPHER',
+        'ENCRYPT',
+        'CRYPT',
     ];
 
     /** Module name substrings blocked completely from config read/write (payment gateways & MCP itself). */
@@ -281,17 +294,15 @@ class ModuleTools
         $prefixes = [];
         if ($prefix !== null && trim($prefix) !== '') {
             $cleanPrefix = strtoupper(trim($prefix));
-            if (!preg_match('/^[A-Z0-9_]{2,64}$/', $cleanPrefix)) {
-                return ['found' => false, 'message' => 'Invalid prefix format.'];
+            if (!preg_match('/^[A-Z0-9_]{3,64}$/', $cleanPrefix)) {
+                return ['found' => false, 'message' => 'Invalid prefix format (use 3-64 uppercase alphanumeric/underscore characters).'];
+            }
+            if (!self::isAllowedReadPrefixForModule($cleanPrefix, $name)) {
+                return ['found' => false, 'message' => sprintf('Prefix "%s" is not allowed for module "%s" (core PrestaShop and protected/payment prefixes cannot be queried).', $cleanPrefix, $name)];
             }
             $prefixes[] = $cleanPrefix;
         } else {
-            $upper = strtoupper(str_replace('-', '_', $name));
-            $prefixes[] = $upper . '_';
-            $compact = str_replace('_', '', $upper);
-            if ($compact !== $upper && strlen($compact) >= 3) {
-                $prefixes[] = $compact . '_';
-            }
+            $prefixes = self::allowedPrefixesForModule($name);
         }
 
         $likeParts = [];
@@ -339,6 +350,66 @@ class ModuleTools
             'count' => count($settings),
             'settings' => $settings,
         ];
+    }
+
+    /**
+     * Canonical ps_configuration key prefixes belonging to a module name.
+     *
+     * @return list<string>
+     */
+    public static function allowedPrefixesForModule(string $moduleName): array
+    {
+        $upper = strtoupper(str_replace('-', '_', trim($moduleName)));
+        $prefixes = [$upper . '_'];
+        $compact = str_replace('_', '', $upper);
+        if ($compact !== $upper && strlen($compact) >= 3) {
+            $prefixes[] = $compact . '_';
+        }
+
+        return $prefixes;
+    }
+
+    /**
+     * Whether a ps_configuration key strictly belongs to the target module's
+     * own namespace (enforced on write operations so one module cannot be used
+     * as a pretext to overwrite core PrestaShop or another module's keys).
+     */
+    public static function keyBelongsToModule(string $key, string $moduleName): bool
+    {
+        $upperKey = strtoupper(trim($key));
+        foreach (self::allowedPrefixesForModule($moduleName) as $prefix) {
+            if (strncmp($upperKey, $prefix, strlen($prefix)) === 0 && strlen($upperKey) > strlen($prefix)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * Validate a custom prefix supplied to dwc_get_module_config: blocks
+     * PrestaShop core PS_* dumps (unless matching a ps_<module> namespace) and
+     * sensitive/payment module prefixes.
+     */
+    public static function isAllowedReadPrefixForModule(string $cleanPrefix, string $moduleName): bool
+    {
+        if (self::isSensitiveKey($cleanPrefix)) {
+            return false;
+        }
+        $lowerPrefix = strtolower(rtrim($cleanPrefix, '_'));
+        foreach (self::BLOCKED_MODULE_PATTERNS as $blocked) {
+            if (strpos($lowerPrefix, $blocked) !== false || strpos(str_replace('_', '', $lowerPrefix), str_replace('_', '', $blocked)) !== false) {
+                return false;
+            }
+        }
+        if ($cleanPrefix === 'PS' || strncmp($cleanPrefix, 'PS_', 3) === 0) {
+            $expectedPsPrefix = strtoupper(str_replace('-', '_', trim($moduleName))) . '_';
+
+            return strncmp($expectedPsPrefix, 'PS_', 3) === 0
+                && strncmp($cleanPrefix, $expectedPsPrefix, strlen($expectedPsPrefix)) === 0;
+        }
+
+        return true;
     }
 
     public static function isValidModuleName(string $name): bool

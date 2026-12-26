@@ -21,13 +21,27 @@
 namespace DWC\PrestaMcp\OAuth;
 
 use DWC\PrestaMcp\Http\McpHttpHandler;
+use DWC\PrestaMcp\Server\McpServerFactory;
 
 class OAuthServer
 {
     public const SCOPE = 'mcp';
 
+    /** Max dynamic client registrations allowed per hour across all IPs. */
+    private const MAX_REGISTRATIONS_PER_HOUR = 30;
+
+    /** Max failed consent access-key attempts per IP within the window. */
+    private const MAX_AUTH_FAILURES_PER_IP = 5;
+
+    /** Rate-limit and CSRF token validity window in seconds (15 minutes). */
+    private const AUTH_WINDOW_SECONDS = 900;
+
     public static function handle(): void
     {
+        if (!\Module::isEnabled('dwcprestamcp')) {
+            self::json(503, ['error' => 'temporarily_unavailable', 'error_description' => 'DWC PrestaShop MCP module is disabled.']);
+        }
+
         $action = self::action();
 
         if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'OPTIONS') {
@@ -146,6 +160,10 @@ class OAuthServer
         if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') {
             self::json(405, ['error' => 'invalid_request', 'error_description' => 'Use POST.']);
         }
+        if (OAuthStore::recentClientRegistrationsCount(3600) >= self::MAX_REGISTRATIONS_PER_HOUR) {
+            self::log('OAuth /register rate limit exceeded from ' . (string) ($_SERVER['REMOTE_ADDR'] ?? 'unknown'));
+            self::json(429, ['error' => 'temporarily_unavailable', 'error_description' => 'Too many client registrations. Try again later.']);
+        }
         $body = json_decode((string) file_get_contents('php://input'), true);
         if (!is_array($body)) {
             self::json(400, ['error' => 'invalid_client_metadata', 'error_description' => 'Body must be a JSON object.']);
@@ -258,11 +276,28 @@ class OAuthServer
             return null;
         }
         if (filter_var(ini_get('allow_url_fopen'), FILTER_VALIDATE_BOOLEAN)) {
+            $parts = parse_url($url);
+            $path = is_array($parts) && isset($parts['path']) ? $parts['path'] : '/';
+            $query = is_array($parts) && isset($parts['query']) ? '?' . $parts['query'] : '';
+            // Connect directly to the validated public IPv4 address while preserving SNI and Host header to prevent DNS rebinding / IPv6 SSRF.
+            $pinnedUrl = 'https://' . $ip . ':' . $port . $path . $query;
             $ctx = stream_context_create([
-                'http' => ['method' => 'GET', 'timeout' => 5, 'follow_location' => 0, 'user_agent' => $ua, 'header' => "Accept: application/json\r\n", 'ignore_errors' => false],
-                'ssl' => ['verify_peer' => true, 'verify_peer_name' => true],
+                'http' => [
+                    'method' => 'GET',
+                    'timeout' => 5,
+                    'follow_location' => 0,
+                    'user_agent' => $ua,
+                    'header' => "Host: {$host}\r\nAccept: application/json\r\n",
+                    'ignore_errors' => false,
+                ],
+                'ssl' => [
+                    'verify_peer' => true,
+                    'verify_peer_name' => true,
+                    'peer_name' => $host,
+                    'SNI_enabled' => true,
+                ],
             ]);
-            $body = @file_get_contents($url, false, $ctx, 0, 65536);
+            $body = @file_get_contents($pinnedUrl, false, $ctx, 0, 65536);
             if (is_string($body)) {
                 return $body;
             }
@@ -360,21 +395,39 @@ class OAuthServer
 
         $error = '';
         if ($post) {
+            $expected = (string) \Configuration::get(McpHttpHandler::TOKEN_KEY);
+            if ($expected === '') {
+                self::errorPage(self::t('The access key is not correct.'));
+            }
+            if (!self::verifyCsrfToken($expected, $clientId, $redirectUri, $challenge, $p('csrf_ts'), $p('csrf_token'))) {
+                self::errorPage(self::t('The authorization form expired. Please reload and try again.'));
+            }
             if ($p('decision') === 'deny') {
                 self::redirect($redirectUri, ['error' => 'access_denied', 'state' => $state]);
             }
-            $expected = (string) \Configuration::get(McpHttpHandler::TOKEN_KEY);
-            if ($expected !== '' && hash_equals($expected, $p('access_key'))) {
+            $remoteIp = (string) ($_SERVER['REMOTE_ADDR'] ?? 'unknown');
+            if (self::isAuthorizeRateLimited($remoteIp, $expected)) {
+                self::log('Rate-limited OAuth authorization attempt from ' . $remoteIp);
+                self::page('<p class="error">' . htmlspecialchars(self::t('Too many failed attempts. Wait 15 minutes before trying again.'), ENT_QUOTES, 'UTF-8') . '</p>', 429);
+            }
+            if (hash_equals($expected, $p('access_key'))) {
+                self::clearAuthorizeFailures($remoteIp, $expected);
                 if (self::isMetadataUrl($clientId)) {
                     OAuthStore::saveMetadataClient($clientId, $client['client_name'], $client['redirect_uris']);
                 }
                 $code = OAuthStore::createCode($clientId, $redirectUri, $challenge, self::SCOPE);
                 self::redirect($redirectUri, ['code' => $code, 'state' => $state]);
             }
-            self::log('Failed OAuth authorization attempt for client ' . $clientId . ' from ' . (string) ($_SERVER['REMOTE_ADDR'] ?? 'unknown'));
+            self::recordAuthorizeFailure($remoteIp, $expected);
+            self::log('Failed OAuth authorization attempt for client ' . $clientId . ' from ' . $remoteIp);
             usleep(500000);
             $error = self::t('The access key is not correct.');
         }
+
+        $expectedKey = (string) \Configuration::get(McpHttpHandler::TOKEN_KEY);
+        $csrfTs = (string) time();
+        $params['csrf_ts'] = $csrfTs;
+        $params['csrf_token'] = $expectedKey !== '' ? self::buildCsrfToken($expectedKey, $clientId, $redirectUri, $challenge, $csrfTs) : '';
 
         self::consentPage($client['client_name'], $redirectUri, $params, $error);
     }
@@ -384,8 +437,15 @@ class OAuthServer
         if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') {
             self::json(405, ['error' => 'invalid_request', 'error_description' => 'Use POST.']);
         }
-        $p = static function (string $name): string {
-            return isset($_POST[$name]) && is_string($_POST[$name]) ? trim($_POST[$name]) : '';
+        $input = $_POST;
+        if ($input === []) {
+            $json = json_decode((string) file_get_contents('php://input'), true);
+            if (is_array($json)) {
+                $input = $json;
+            }
+        }
+        $p = static function (string $name) use ($input): string {
+            return isset($input[$name]) && is_string($input[$name]) ? trim($input[$name]) : '';
         };
         $grant = $p('grant_type');
 
@@ -471,6 +531,8 @@ class OAuthServer
         'Unknown application. Remove the connector in your AI client and add it again.' => 'Aplicación desconocida. Elimina el conector en tu cliente de IA y vuelve a añadirlo.',
         'The redirect address does not match the registered application.' => 'La dirección de retorno no coincide con la aplicación registrada.',
         'The access key is not correct.' => 'La clave de acceso no es correcta.',
+        'The authorization form expired. Please reload and try again.' => 'El formulario de autorización ha caducado. Recarga la página e inténtalo de nuevo.',
+        'Too many failed attempts. Wait 15 minutes before trying again.' => 'Demasiados intentos fallidos. Espera 15 minutos antes de volver a intentarlo.',
         'Connect %s to %s' => 'Conectar %s con %s',
         'This application is asking for access to your store tools (products, orders, customers). Some tools can modify store data.' => 'Esta aplicación pide acceso a las herramientas de tu tienda (productos, pedidos, clientes). Algunas herramientas pueden modificar datos de la tienda.',
         'You will be sent back to: %s' => 'Después volverás a: %s',
@@ -485,6 +547,81 @@ class OAuthServer
         $iso = ($context !== null && $context->language !== null) ? (string) $context->language->iso_code : '';
 
         return $iso === 'es' && isset(self::ES[$text]) ? self::ES[$text] : $text;
+    }
+
+    private static function buildCsrfToken(string $secret, string $clientId, string $redirectUri, string $challenge, string $ts): string
+    {
+        return hash_hmac('sha256', $clientId . '|' . $redirectUri . '|' . $challenge . '|' . $ts, $secret);
+    }
+
+    private static function verifyCsrfToken(string $secret, string $clientId, string $redirectUri, string $challenge, string $ts, string $token): bool
+    {
+        if ($token === '' || !ctype_digit($ts)) {
+            return false;
+        }
+        $age = time() - (int) $ts;
+        if ($age < -60 || $age > self::AUTH_WINDOW_SECONDS) {
+            return false;
+        }
+
+        return hash_equals(self::buildCsrfToken($secret, $clientId, $redirectUri, $challenge, $ts), $token);
+    }
+
+    private static function rateLimitFile(string $ip, string $secret): string
+    {
+        $dir = rtrim((string) _PS_CACHE_DIR_, '/') . '/dwcprestamcp_oauth_rl';
+        McpServerFactory::ensureProtectedDir($dir);
+
+        return $dir . '/rl_' . hash_hmac('sha256', $ip, $secret) . '.json';
+    }
+
+    private static function isAuthorizeRateLimited(string $ip, string $secret): bool
+    {
+        $file = self::rateLimitFile($ip, $secret);
+        if (!is_file($file)) {
+            return false;
+        }
+        $raw = @file_get_contents($file);
+        $timestamps = is_string($raw) ? json_decode($raw, true) : null;
+        if (!is_array($timestamps)) {
+            return false;
+        }
+        $cutoff = time() - self::AUTH_WINDOW_SECONDS;
+        $recent = array_filter($timestamps, static fn ($t): bool => is_int($t) && $t >= $cutoff);
+
+        return count($recent) >= self::MAX_AUTH_FAILURES_PER_IP;
+    }
+
+    private static function recordAuthorizeFailure(string $ip, string $secret): void
+    {
+        $file = self::rateLimitFile($ip, $secret);
+        $fp = @fopen($file, 'c+');
+        if ($fp === false) {
+            return;
+        }
+        if (@flock($fp, LOCK_EX)) {
+            $raw = (string) stream_get_contents($fp);
+            $timestamps = json_decode($raw, true);
+            $cutoff = time() - self::AUTH_WINDOW_SECONDS;
+            $recent = is_array($timestamps)
+                ? array_values(array_filter($timestamps, static fn ($t): bool => is_int($t) && $t >= $cutoff))
+                : [];
+            $recent[] = time();
+            ftruncate($fp, 0);
+            rewind($fp);
+            fwrite($fp, (string) json_encode($recent));
+            fflush($fp);
+            @flock($fp, LOCK_UN);
+        }
+        fclose($fp);
+    }
+
+    private static function clearAuthorizeFailures(string $ip, string $secret): void
+    {
+        $file = self::rateLimitFile($ip, $secret);
+        if (is_file($file)) {
+            @unlink($file);
+        }
     }
 
     private static function errorPage(string $message): void

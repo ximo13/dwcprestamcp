@@ -74,7 +74,7 @@ class ModuleConfigWriteTool
             items: [
                 'type' => 'object',
                 'properties' => [
-                    'key' => ['type' => 'string', 'minLength: 2', 'maxLength: 254', 'pattern' => '^[A-Za-z0-9_]+$'],
+                    'key' => ['type' => 'string', 'minLength' => 2, 'maxLength' => 254, 'pattern' => '^[A-Za-z0-9_]+$'],
                     'value' => ['type' => 'string', 'maxLength' => 65535],
                 ],
                 'required' => ['key', 'value'],
@@ -122,6 +122,9 @@ class ModuleConfigWriteTool
             }
             if (in_array(strtoupper($key), self::BLOCKED_CORE_KEYS, true)) {
                 return ['success' => false, 'message' => sprintf('Configuration key "%s" is a protected core setting and cannot be modified.', $key)];
+            }
+            if (!ModuleTools::keyBelongsToModule($key, $name)) {
+                return ['success' => false, 'message' => sprintf('Configuration key "%s" does not match module "%s" namespace prefix (%s).', $key, $name, implode(' / ', ModuleTools::allowedPrefixesForModule($name)))];
             }
 
             // Key must already exist in ps_configuration (prevents inventing arbitrary keys).

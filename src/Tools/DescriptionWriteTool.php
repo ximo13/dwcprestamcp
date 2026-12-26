@@ -97,7 +97,8 @@ class DescriptionWriteTool
      */
     private function applyFields(int $idProduct, array $fields, ?string $language = null): array
     {
-        $product = new \Product((int) $idProduct);
+        [, $idShop] = ProductQueryTools::ctx();
+        $product = new \Product((int) $idProduct, false, null, $idShop);
         if (!\Validate::isLoadedObject($product)) {
             return ['success' => false, 'message' => sprintf('Product %d not found.', $idProduct)];
         }
@@ -107,23 +108,42 @@ class DescriptionWriteTool
             return ['success' => false, 'message' => sprintf('Language "%s" not found or inactive.', (string) $language)];
         }
 
+        $allowIframe = (bool) \Configuration::get('PS_ALLOW_HTML_IFRAME');
+        $usePurifier = (bool) \Configuration::get('PS_USE_HTMLPURIFIER') && method_exists(\Tools::class, 'purifyHTML');
+
         $changed = [];
         foreach ($fields as $column => $value) {
             if ($value === null) {
                 continue;
             }
+            if ($column === 'meta_title' || $column === 'meta_description') {
+                $clean = trim($value);
+                if ($clean !== '' && !\Validate::isGenericName($clean)) {
+                    return ['success' => false, 'message' => sprintf('Field "%s" contains characters that are not allowed (<>={}).', $column)];
+                }
+            } else {
+                if (!\Validate::isCleanHtml($value, $allowIframe)) {
+                    return ['success' => false, 'message' => sprintf('Field "%s" contains disallowed or unsafe HTML (scripts, event handlers or iframes).', $column)];
+                }
+                $clean = $usePurifier ? (string) \Tools::purifyHTML($value) : $value;
+            }
+
             /** @var array<int, string> $current */
             $current = is_array($product->{$column}) ? $product->{$column} : [];
-            $current[$idLang] = $value;
+            $current[$idLang] = $clean;
             $product->{$column} = $current;
-            $changed[$column] = mb_strlen(trim(strip_tags($value)));
+            $changed[$column] = mb_strlen(trim(strip_tags($clean)));
         }
 
         if ($changed === []) {
             return ['success' => false, 'message' => 'Nothing to update: provide at least one field.'];
         }
 
-        $saved = (bool) $product->save();
+        try {
+            $saved = (bool) $product->save();
+        } catch (\Throwable $e) {
+            $saved = false;
+        }
 
         return [
             'success' => $saved,

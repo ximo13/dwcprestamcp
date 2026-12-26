@@ -2,11 +2,11 @@
 <module>
     <name>dwcprestamcp</name>
     <displayName><![CDATA[DWC PrestaShop MCP]]></displayName>
-    <version><![CDATA[2.15.0]]></version>
-    <description><![CDATA[Standalone MCP server: expose your store to AI agents over its own authenticated endpoint.]]></description>
+    <version><![CDATA[2.16.0]]></version>
+    <description><![CDATA[Servidor MCP independiente: expón tu tienda a agentes de IA a través de su propio endpoint autenticado.]]></description>
     <author><![CDATA[DWC]]></author>
     <tab><![CDATA[administration]]></tab>
-	<confirmUninstall><![CDATA[Are you sure? This will remove the MCP endpoint and its access token.]]></confirmUninstall>
+	<confirmUninstall><![CDATA[¿Estás seguro? Esto eliminará el endpoint MCP y su token de acceso.]]></confirmUninstall>
     <is_configurable>1</is_configurable>
     <need_instance>0</need_instance>
 </module>

@@ -71,8 +71,12 @@ if (!defined('_PS_ADMIN_DIR_')) {
 require $psRoot . '/config/config.inc.php';
 
 // --- Build and run the MCP server over STDIO. ---
+if (!Module::isEnabled('dwcprestamcp')) {
+    fwrite(STDERR, "Error: DWC PrestaShop MCP module (dwcprestamcp) is not enabled.\n");
+    exit(1);
+}
 $module = Module::getInstanceByName('dwcprestamcp');
-$version = ($module instanceof Module) ? (string) $module->version : '2.15.0';
+$version = ($module instanceof Module) ? (string) $module->version : '2.16.0';
 $factory = new McpServerFactory($moduleDir, $version);
 $server = $factory->buildServer();
 $server->run(new StdioTransport());

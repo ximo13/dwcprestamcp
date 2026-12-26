@@ -48,6 +48,11 @@ if (!class_exists('Tools', false)) {
         {
             return '';
         }
+
+        public static function purifyHTML(string $html, mixed $uriUnescape = null, bool $allowStyle = false): string
+        {
+            return $html;
+        }
     }
 }
 
@@ -66,6 +71,11 @@ if (!class_exists('Configuration', false)) {
         }
 
         public static function updateGlobalValue(string $key, mixed $value): bool
+        {
+            return true;
+        }
+
+        public static function deleteByName(string $key): bool
         {
             return true;
         }
@@ -149,6 +159,11 @@ if (!class_exists('Validate', false)) {
         }
 
         public static function isMpn(string $mpn): bool
+        {
+            return true;
+        }
+
+        public static function isCleanHtml(string $html, bool $allowIframe = false): bool
         {
             return true;
         }
@@ -244,7 +259,7 @@ if (!class_exists('Product', false)) {
             return true;
         }
 
-        public function __construct(?int $id = null, bool $full = false, ?int $idLang = null)
+        public function __construct(?int $id = null, bool $full = false, ?int $idLang = null, ?int $idShop = null)
         {
         }
 
@@ -351,7 +366,7 @@ if (!class_exists('SpecificPrice', false)) {
 
         public string $to = '';
 
-        public function __construct(?int $id = null)
+        public function __construct(?int $id = null, ?int $idLang = null, ?int $idShop = null)
         {
         }
 
@@ -391,7 +406,7 @@ if (!class_exists('Combination', false)) {
 
         public ?bool $default_on = null;
 
-        public function __construct(?int $id = null)
+        public function __construct(?int $id = null, ?int $idLang = null, ?int $idShop = null)
         {
         }
 
@@ -486,7 +501,7 @@ if (!class_exists('TaxRulesGroup', false)) {
     {
         public int $id = 0;
 
-        public function __construct(?int $id = null)
+        public function __construct(?int $id = null, ?int $idLang = null, ?int $idShop = null)
         {
         }
     }
@@ -607,7 +622,7 @@ if (!class_exists('Currency', false)) {
     {
         public string $iso_code = '';
 
-        public function __construct(?int $id = null)
+        public function __construct(?int $id = null, ?int $idLang = null, ?int $idShop = null)
         {
         }
     }

@@ -36,6 +36,10 @@ class McpHttpHandler
      */
     public static function handle(string $moduleDir, string $version): void
     {
+        if (!\Module::isEnabled('dwcprestamcp')) {
+            self::sendJsonError(503, 'Service unavailable: DWC PrestaShop MCP module is disabled.');
+        }
+
         if (!self::isAuthorized()) {
             header('WWW-Authenticate: Bearer resource_metadata="' . OAuthServer::resourceMetadataUrl() . '", scope="' . OAuthServer::SCOPE . '"');
             self::sendJsonError(401, 'Unauthorized: missing or invalid MCP token.');

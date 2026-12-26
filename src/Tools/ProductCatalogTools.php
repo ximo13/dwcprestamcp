@@ -8,6 +8,7 @@
 
 namespace DWC\PrestaMcp\Tools;
 
+use DWC\PrestaMcp\Security\ToolPermissions;
 use Mcp\Capability\Attribute\McpTool;
 use Mcp\Capability\Attribute\Schema;
 use Mcp\Schema\ToolAnnotations;
@@ -39,7 +40,7 @@ class ProductCatalogTools
         int $id_product
     ): array {
         [$idLang, $idShop] = ProductQueryTools::ctx();
-        $product = new \Product($id_product);
+        $product = new \Product($id_product, false, null, $idShop);
         if (!\Validate::isLoadedObject($product)) {
             return ['id_product' => $id_product, 'found' => false, 'message' => 'Product not found.'];
         }
@@ -107,6 +108,17 @@ class ProductCatalogTools
         );
 
         $noSpecific = null;
+        $includeCommercial = ToolPermissions::isGroupEnabled(ToolPermissions::PRIV_SALES);
+        $prices = [
+            'price_tax_excl' => round(\Product::getPriceStatic($id_product, false, null, 6, null, false, false, 1, false, null, null, null, $noSpecific, true, false), 2),
+            'price_tax_incl' => round(\Product::getPriceStatic($id_product, true, null, 6, null, false, false, 1, false, null, null, null, $noSpecific, true, false), 2),
+            'final_price_tax_excl' => round(\Product::getPriceStatic($id_product, false, null, 6, null, false, true), 2),
+            'final_price_tax_incl' => round(\Product::getPriceStatic($id_product, true, null, 6, null, false, true), 2),
+            'tax_rate' => round((float) $product->getTaxesRate(), 2),
+        ];
+        if ($includeCommercial) {
+            $prices = ['wholesale_price' => round((float) $product->wholesale_price, 2)] + $prices;
+        }
 
         return [
             'id_product' => $id_product,
@@ -122,15 +134,8 @@ class ProductCatalogTools
             'condition' => (string) $product->condition,
             'on_sale' => (bool) $product->on_sale,
             'brand' => $product->id_manufacturer ? ['id' => (int) $product->id_manufacturer, 'name' => (string) \Manufacturer::getNameById((int) $product->id_manufacturer)] : null,
-            'supplier' => $product->id_supplier ? ['id' => (int) $product->id_supplier, 'name' => (string) \Supplier::getNameById((int) $product->id_supplier)] : null,
-            'prices' => [
-                'wholesale_price' => round((float) $product->wholesale_price, 2),
-                'price_tax_excl' => round(\Product::getPriceStatic($id_product, false, null, 6, null, false, false, 1, false, null, null, null, $noSpecific, true, false), 2),
-                'price_tax_incl' => round(\Product::getPriceStatic($id_product, true, null, 6, null, false, false, 1, false, null, null, null, $noSpecific, true, false), 2),
-                'final_price_tax_excl' => round(\Product::getPriceStatic($id_product, false, null, 6, null, false, true), 2),
-                'final_price_tax_incl' => round(\Product::getPriceStatic($id_product, true, null, 6, null, false, true), 2),
-                'tax_rate' => round((float) $product->getTaxesRate(), 2),
-            ],
+            'supplier' => ($includeCommercial && $product->id_supplier) ? ['id' => (int) $product->id_supplier, 'name' => (string) \Supplier::getNameById((int) $product->id_supplier)] : null,
+            'prices' => $prices,
             'quantity' => (int) \StockAvailable::getQuantityAvailableByProduct($id_product, 0, $idShop),
             'weight' => round((float) $product->weight, 3),
             'categories' => $categories,

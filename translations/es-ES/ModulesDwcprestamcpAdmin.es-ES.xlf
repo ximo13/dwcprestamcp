@@ -1,0 +1,235 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<xliff version="1.2" xmlns="urn:oasis:names:tc:xliff:document:1.2">
+  <file source-language="en" target-language="es-ES" datatype="plaintext" original="modules/dwcprestamcp/dwcprestamcp.php">
+    <body>
+      <trans-unit id="dwcmcp_001" approved="yes">
+        <source>DWC PrestaShop MCP</source>
+        <target state="final">DWC PrestaShop MCP</target>
+      </trans-unit>
+      <trans-unit id="dwcmcp_002" approved="yes">
+        <source>Standalone MCP server: expose your store to AI agents over its own authenticated endpoint.</source>
+        <target state="final">Servidor MCP independiente: expón tu tienda a agentes de IA a través de su propio endpoint autenticado.</target>
+      </trans-unit>
+      <trans-unit id="dwcmcp_003" approved="yes">
+        <source>Are you sure? This will remove the MCP endpoint and its access token.</source>
+        <target state="final">¿Estás seguro? Esto eliminará el endpoint MCP y su token de acceso.</target>
+      </trans-unit>
+      <trans-unit id="dwcmcp_004" approved="yes">
+        <source>A new token has been generated.</source>
+        <target state="final">Se ha generado un nuevo token.</target>
+      </trans-unit>
+      <trans-unit id="dwcmcp_005" approved="yes">
+        <source>Could not generate a new token.</source>
+        <target state="final">No se pudo generar un nuevo token.</target>
+      </trans-unit>
+      <trans-unit id="dwcmcp_006" approved="yes">
+        <source>Access revoked.</source>
+        <target state="final">Acceso revocado.</target>
+      </trans-unit>
+      <trans-unit id="dwcmcp_007" approved="yes">
+        <source>Tool permissions updated. Reconnect or refresh tools in your AI client to see changes.</source>
+        <target state="final">Permisos de herramientas actualizados. Reconecta o actualiza la lista de herramientas en tu cliente de IA para ver los cambios.</target>
+      </trans-unit>
+      <trans-unit id="dwcmcp_008" approved="yes">
+        <source>MCP dependencies are missing. Run "composer install" inside modules/dwcprestamcp before using the endpoint.</source>
+        <target state="final">Faltan las dependencias MCP. Ejecuta "composer install" dentro de modules/dwcprestamcp antes de usar el endpoint.</target>
+      </trans-unit>
+      <trans-unit id="dwcmcp_009" approved="yes">
+        <source>The OAuth discovery rules could not be written to the shop's root .htaccess (file not writable), so clients like ChatGPT cannot detect OAuth. Make the root .htaccess writable and reopen this page, or add these lines at the top of it:</source>
+        <target state="final">No se pudieron escribir las reglas de descubrimiento OAuth en el .htaccess raíz de la tienda (el archivo no tiene permisos de escritura), por lo que clientes como ChatGPT no podrán detectar OAuth. Da permisos de escritura al .htaccess raíz y vuelve a abrir esta página, o añade estas líneas al principio del archivo:</target>
+      </trans-unit>
+      <trans-unit id="dwcmcp_010" approved="yes">
+        <source>Configuration</source>
+        <target state="final">Configuración</target>
+      </trans-unit>
+      <trans-unit id="dwcmcp_011" approved="yes">
+        <source>Permissions &amp; Privacy</source>
+        <target state="final">Permisos y privacidad</target>
+      </trans-unit>
+      <trans-unit id="dwcmcp_012" approved="yes">
+        <source>Manual</source>
+        <target state="final">Manual</target>
+      </trans-unit>
+      <trans-unit id="dwcmcp_013" approved="yes">
+        <source>This module runs its own MCP server. Point your AI client (Claude, ChatGPT, Gemini, MCP Inspector) at the endpoint below using the Bearer token.</source>
+        <target state="final">Este módulo ejecuta su propio servidor MCP. Apunta tu cliente de IA (Claude, ChatGPT, Gemini, MCP Inspector) al endpoint siguiente usando el token Bearer.</target>
+      </trans-unit>
+      <trans-unit id="dwcmcp_014" approved="yes">
+        <source>Active MCP tools:</source>
+        <target state="final">Herramientas MCP activas:</target>
+      </trans-unit>
+      <trans-unit id="dwcmcp_015" approved="yes">
+        <source>By default, only public/catalog read-only tools are exposed. Use the "Permissions &amp; Privacy" tab to enable private queries (customers, orders/revenue, modules) or modification tools.</source>
+        <target state="final">Por defecto, solo se exponen las herramientas públicas de solo lectura del catálogo. Usa la pestaña «Permisos y privacidad» para habilitar consultas privadas (clientes, pedidos/ingresos, módulos) o herramientas de modificación.</target>
+      </trans-unit>
+      <trans-unit id="dwcmcp_016" approved="yes">
+        <source>MCP endpoint URL</source>
+        <target state="final">URL del endpoint MCP</target>
+      </trans-unit>
+      <trans-unit id="dwcmcp_017" approved="yes">
+        <source>Copy</source>
+        <target state="final">Copiar</target>
+      </trans-unit>
+      <trans-unit id="dwcmcp_018" approved="yes">
+        <source>Access token (Bearer)</source>
+        <target state="final">Token de acceso (Bearer)</target>
+      </trans-unit>
+      <trans-unit id="dwcmcp_019" approved="yes">
+        <source>Keep this secret. Anyone with this token can call your enabled store tools.</source>
+        <target state="final">Mantén este token en secreto. Cualquier persona con este token podrá usar las herramientas habilitadas de tu tienda.</target>
+      </trans-unit>
+      <trans-unit id="dwcmcp_020" approved="yes">
+        <source>Client configuration (example)</source>
+        <target state="final">Configuración del cliente (ejemplo)</target>
+      </trans-unit>
+      <trans-unit id="dwcmcp_021" approved="yes">
+        <source>Connect with OAuth (Claude.ai, ChatGPT…)</source>
+        <target state="final">Conectar con OAuth (Claude.ai, ChatGPT…)</target>
+      </trans-unit>
+      <trans-unit id="dwcmcp_022" approved="yes">
+        <source>In your AI client, add a connector with the endpoint URL above and choose OAuth authentication. A page of your store will open: paste the access token there to allow the connection.</source>
+        <target state="final">En tu cliente de IA, añade un conector con la URL del endpoint anterior y selecciona autenticación OAuth. Se abrirá una página de tu tienda: pega allí el token de acceso para autorizar la conexión.</target>
+      </trans-unit>
+      <trans-unit id="dwcmcp_023" approved="yes">
+        <source>Connected application</source>
+        <target state="final">Aplicación conectada</target>
+      </trans-unit>
+      <trans-unit id="dwcmcp_024" approved="yes">
+        <source>Last authorization</source>
+        <target state="final">Última autorización</target>
+      </trans-unit>
+      <trans-unit id="dwcmcp_025" approved="yes">
+        <source>Revoke access for this application?</source>
+        <target state="final">¿Revocar el acceso a esta aplicación?</target>
+      </trans-unit>
+      <trans-unit id="dwcmcp_026" approved="yes">
+        <source>Revoke</source>
+        <target state="final">Revocar</target>
+      </trans-unit>
+      <trans-unit id="dwcmcp_027" approved="yes">
+        <source>No application is connected with OAuth.</source>
+        <target state="final">No hay ninguna aplicación conectada con OAuth.</target>
+      </trans-unit>
+      <trans-unit id="dwcmcp_028" approved="yes">
+        <source>Clients without custom headers (ChatGPT)</source>
+        <target state="final">Clientes sin cabeceras personalizadas (ChatGPT)</target>
+      </trans-unit>
+      <trans-unit id="dwcmcp_029" approved="yes">
+        <source>Alternative to OAuth for clients that cannot send the Authorization header. Enable this to also accept the token in the URL, then use the URL below with "No authentication".</source>
+        <target state="final">Alternativa a OAuth para clientes que no pueden enviar la cabecera Authorization. Activa esta opción para aceptar también el token en la URL y utiliza la URL siguiente con «Sin autenticación».</target>
+      </trans-unit>
+      <trans-unit id="dwcmcp_030" approved="yes">
+        <source>The token will be part of the URL and may end up in server logs. Keep it disabled if you do not need it, and regenerate the token if the URL is ever exposed.</source>
+        <target state="final">El token formará parte de la URL y puede quedar registrado en los logs del servidor. Mantenlo desactivado si no lo necesitas y regenera el token si la URL queda expuesta.</target>
+      </trans-unit>
+      <trans-unit id="dwcmcp_031" approved="yes">
+        <source>Disable token in URL</source>
+        <target state="final">Desactivar token en la URL</target>
+      </trans-unit>
+      <trans-unit id="dwcmcp_032" approved="yes">
+        <source>Enable token in URL</source>
+        <target state="final">Activar token en la URL</target>
+      </trans-unit>
+      <trans-unit id="dwcmcp_033" approved="yes">
+        <source>Enabled</source>
+        <target state="final">Activado</target>
+      </trans-unit>
+      <trans-unit id="dwcmcp_034" approved="yes">
+        <source>Disabled</source>
+        <target state="final">Desactivado</target>
+      </trans-unit>
+      <trans-unit id="dwcmcp_035" approved="yes">
+        <source>MCP endpoint URL with token (for ChatGPT)</source>
+        <target state="final">URL del endpoint MCP con token (para ChatGPT)</target>
+      </trans-unit>
+      <trans-unit id="dwcmcp_036" approved="yes">
+        <source>Regenerate the token? The old token will stop working immediately.</source>
+        <target state="final">¿Regenerar el token? El token anterior dejará de funcionar inmediatamente.</target>
+      </trans-unit>
+      <trans-unit id="dwcmcp_037" approved="yes">
+        <source>Also revoke all active OAuth connections</source>
+        <target state="final">Revocar también todas las conexiones OAuth activas</target>
+      </trans-unit>
+      <trans-unit id="dwcmcp_038" approved="yes">
+        <source>Regenerate token</source>
+        <target state="final">Regenerar token</target>
+      </trans-unit>
+      <trans-unit id="dwcmcp_039" approved="yes">
+        <source>Base catalog read-only tools (%d tools: product search, stock, categories, brands, attributes, features, SEO audit) are always active while the module is enabled. Disabled switches completely hide and block their tools from AI clients.</source>
+        <target state="final">Las herramientas base de solo lectura del catálogo (%d herramientas: búsqueda de productos, stock, categorías, marcas, atributos, características, auditoría SEO) están siempre activas mientras el módulo esté habilitado. Los interruptores desactivados ocultan y bloquean por completo sus herramientas frente a los clientes de IA.</target>
+      </trans-unit>
+      <trans-unit id="dwcmcp_040" approved="yes">
+        <source>Private Read-Only Queries</source>
+        <target state="final">Consultas privadas (solo lectura)</target>
+      </trans-unit>
+      <trans-unit id="dwcmcp_041" approved="yes">
+        <source>Control whether connected AI agents can query personal customer data, commercial revenue/costs, or internal system reports.</source>
+        <target state="final">Controla si los agentes de IA conectados pueden consultar datos personales de clientes, ingresos/costes comerciales o informes internos del sistema.</target>
+      </trans-unit>
+      <trans-unit id="dwcmcp_042" approved="yes">
+        <source>Customers &amp; personal data (GDPR)</source>
+        <target state="final">Clientes y datos personales (RGPD)</target>
+      </trans-unit>
+      <trans-unit id="dwcmcp_043" approved="yes">
+        <source>Allows querying registered customers (names, emails, newsletter status) and abandoned carts.</source>
+        <target state="final">Permite consultar clientes registrados (nombres, correos electrónicos, suscripción a boletín) y carritos abandonados.</target>
+      </trans-unit>
+      <trans-unit id="dwcmcp_044" approved="yes">
+        <source>Orders, revenue &amp; wholesale costs</source>
+        <target state="final">Pedidos, facturación y precios de coste</target>
+      </trans-unit>
+      <trans-unit id="dwcmcp_045" approved="yes">
+        <source>Allows reading recent orders, sales revenue by date range, top-selling revenue, plus product wholesale cost and supplier in product details.</source>
+        <target state="final">Permite leer pedidos recientes, facturación por rango de fechas, ingresos de productos más vendidos, además del precio de coste mayorista y proveedor en la ficha del producto.</target>
+      </trans-unit>
+      <trans-unit id="dwcmcp_046" approved="yes">
+        <source>System, modules &amp; internal reports (SEO / GeoIP)</source>
+        <target state="final">Sistema, módulos e informes internos (SEO / GeoIP)</target>
+      </trans-unit>
+      <trans-unit id="dwcmcp_047" approved="yes">
+        <source>Allows listing installed modules, hooks, non-sensitive module settings, exact PHP/PrestaShop versions, and DWC SEO / GeoIP Security reports.</source>
+        <target state="final">Permite listar módulos instalados, hooks, configuración no sensible de módulos, versiones exactas de PHP/PrestaShop e informes de DWC SEO / GeoIP Security.</target>
+      </trans-unit>
+      <trans-unit id="dwcmcp_048" approved="yes">
+        <source>Modification Tools (Live Store Write Access)</source>
+        <target state="final">Herramientas de modificación (escritura en tienda en vivo)</target>
+      </trans-unit>
+      <trans-unit id="dwcmcp_049" approved="yes">
+        <source>Enabling write switches lets authenticated AI clients modify live store data. Keep disabled any group you do not actively need.</source>
+        <target state="final">Activar los interruptores de escritura permite a los clientes de IA autenticados modificar datos reales de la tienda. Mantén desactivado cualquier bloque que no necesites activamente.</target>
+      </trans-unit>
+      <trans-unit id="dwcmcp_050" approved="yes">
+        <source>Catalog content, SEO &amp; taxonomy</source>
+        <target state="final">Contenido de catálogo, SEO y clasificación</target>
+      </trans-unit>
+      <trans-unit id="dwcmcp_051" approved="yes">
+        <source>Allows updating product descriptions (HTML sanitized), SEO meta titles/descriptions, image alt texts/cover, tags, brand, categories and features.</source>
+        <target state="final">Permite actualizar descripciones de productos (con HTML saneado), meta títulos/descripciones SEO, textos alternativos/portada de imágenes, etiquetas, marca, categorías y características.</target>
+      </trans-unit>
+      <trans-unit id="dwcmcp_052" approved="yes">
+        <source>Prices, stock, combinations, discounts &amp; bulk edits</source>
+        <target state="final">Precios, stock, combinaciones, descuentos y edición masiva</target>
+      </trans-unit>
+      <trans-unit id="dwcmcp_053" approved="yes">
+        <source>Allows updating product prices, stock, active state, combinations, discounts (specific prices), and two-step bulk price/status changes.</source>
+        <target state="final">Permite actualizar precios de productos, stock, estado activo, combinaciones, descuentos (precios específicos) y cambios masivos de precio/estado con confirmación en dos pasos.</target>
+      </trans-unit>
+      <trans-unit id="dwcmcp_054" approved="yes">
+        <source>Installed module settings</source>
+        <target state="final">Configuración de módulos instalados</target>
+      </trans-unit>
+      <trans-unit id="dwcmcp_055" approved="yes">
+        <source>Allows updating non-sensitive ps_configuration keys belonging strictly to the target module (two-step preview; payment gateways, secrets and core settings are blocked).</source>
+        <target state="final">Permite actualizar claves no sensibles de ps_configuration pertenecientes estrictamente al módulo indicado (vista previa en dos pasos; pasarelas de pago, secretos y ajustes del core bloqueados).</target>
+      </trans-unit>
+      <trans-unit id="dwcmcp_056" approved="yes">
+        <source>Save permissions</source>
+        <target state="final">Guardar permisos</target>
+      </trans-unit>
+      <trans-unit id="dwcmcp_057" approved="yes">
+        <source>Copied</source>
+        <target state="final">Copiado</target>
+      </trans-unit>
+    </body>
+  </file>
+</xliff>

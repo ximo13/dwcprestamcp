@@ -42,8 +42,10 @@ class ProductQueryTools
         [$idLang, $idShop] = self::ctx();
         $like = pSQL($query, true);
 
-        $sql = 'SELECT p.id_product, pl.name, p.reference, p.price, p.active, COALESCE(sa.quantity, 0) AS quantity
+        $sql = 'SELECT p.id_product, pl.name, p.reference, ps.price, ps.active, COALESCE(sa.quantity, 0) AS quantity
                 FROM `' . _DB_PREFIX_ . 'product` p
+                INNER JOIN `' . _DB_PREFIX_ . 'product_shop` ps
+                    ON ps.id_product = p.id_product AND ps.id_shop = ' . $idShop . '
                 INNER JOIN `' . _DB_PREFIX_ . 'product_lang` pl
                     ON pl.id_product = p.id_product AND pl.id_lang = ' . $idLang . ' AND pl.id_shop = ' . $idShop . '
                 LEFT JOIN `' . _DB_PREFIX_ . 'stock_available` sa
