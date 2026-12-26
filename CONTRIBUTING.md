@@ -37,6 +37,12 @@ php tests/seo-report.php
 
 # GeoIP report shop/access boundary checks (no live database required)
 php tests/geoip-report.php
+
+# Module inspection & config write boundary checks
+php tests/module-tools.php
+
+# Permission switches, FilteredDiscoverer, XSS & privacy checks
+php tests/permissions-and-security.php
 ```
 
 PHPStan analyses `src/` only. `tests/bootstrap.php` provides minimal stubs of the
@@ -46,11 +52,17 @@ PrestaShop install. The controllers and the main module file are checked with
 
 ## How the server works
 
-- `controllers/front/mcp.php` is the HTTP endpoint. It authenticates the Bearer
-  token, builds a PSR-7 request, applies CORS + DNS-rebinding middleware, and
-  runs the MCP server (Streamable HTTP transport, file-backed sessions).
+- `mcp.php` (physical endpoint, recommended) and `controllers/front/mcp.php`
+  delegate to `DWC\PrestaMcp\Http\McpHttpHandler`, which verifies that
+  `dwcprestamcp` is enabled, authenticates the Bearer/OAuth token, builds a
+  PSR-7 request, applies CORS + DNS-rebinding middleware, and runs the MCP
+  server (Streamable HTTP transport, file-backed sessions).
+- `oauth.php` delegates to `DWC\PrestaMcp\OAuth\OAuthServer` (OAuth 2.1 with
+  PKCE S256, HMAC CSRF protection, IP rate-limiting, CIMD/DCR and SSRF IPv4
+  pinning).
 - `src/Server/McpServerFactory.php` builds the server via `Mcp\Server::builder()`
-  and discovers tool classes under `src/Tools`.
+  using `FilteredDiscoverer` and `DWC\PrestaMcp\Security\ToolPermissions` so
+  tools whose permission switch is off are neither listed nor callable.
 - `bin/mcp-stdio.php` runs the same server over STDIO for local clients.
 
 ## Adding a new tool
@@ -91,7 +103,24 @@ class MyTool
 }
 ```
 
-The tool is discovered automatically — no registration needed.
+The tool is discovered automatically — no manual registration needed.
+
+> **Permission switches (`ToolPermissions`):** If your new tool accesses private
+> data (customers, revenue/costs, system internals) or modifies store data, map
+> its name to the appropriate group in `src/Security/ToolPermissions.php`
+> (`TOOL_GROUPS`). As a fail-safe, any unmapped tool that is not explicitly
+> annotated with `readOnlyHint: true` is automatically gated behind
+> `DWCPRESTAMCP_WRITE_CATALOG` (disabled by default).
+
+### Translations & documentation
+
+- Every user-facing string in `dwcprestamcp.php` and `views/templates/admin/configure.tpl`
+  must use the `Modules.Dwcprestamcp.Admin` domain and have its Spanish (`es-ES`)
+  entry in `translations/es-ES/ModulesDwcprestamcpAdmin.es-ES.xlf`.
+- Every new directory under the module must include a standard `index.php`
+  redirect guard.
+- Update the tools table in `README.md`, `docs/manual-configuracion-mcp.md`, and
+  `views/templates/admin/manual.tpl` when adding or changing tools.
 
 ### The `readOnlyHint` / `destructiveHint` convention
 
